@@ -1,0 +1,16 @@
+{
+  "name": "拾墨 · Novel Editor",
+  "id": "app.noveleditor.shimo",
+  "version": "0.1.1",
+  "build": 2,
+  "appearance": "light",
+  "web": { "host": "web/host.js" },
+  "capabilities": {
+    "clipboard": true,
+    "host": ["files.save", "files.open"],
+    "fs": {
+      "read": ["${dataDir}", "${homeDir}/Documents/NovelEditor"],
+      "write": ["${dataDir}", "${homeDir}/Documents/NovelEditor"]
+    }
+  }
+}

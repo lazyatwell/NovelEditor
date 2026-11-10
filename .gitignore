@@ -1,0 +1,11 @@
+.tools/
+.nsh/
+node_modules/
+dist/
+test-results/
+*.log
+*.jks
+*.keystore
+*.p12
+.DS_Store
+/.vscode

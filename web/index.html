@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#375d4c">
+  <title>拾墨 · Novel Editor</title>
+  <style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#f4f6ef}#app{position:fixed;inset:0}#status{position:fixed;inset:0;display:grid;place-content:center;font:15px system-ui;color:#53674e;white-space:pre-wrap;padding:32px}</style>
+</head>
+<body>
+  <main id="app" aria-label="拾墨小说编辑器"></main>
+  <div id="status">正在打开你的书架…</div>
+  <script type="module">
+    import { createPlayer } from './runtime/nsh.js';
+    import { createHost } from './host.js';
+    const status = document.getElementById('status');
+    try {
+      const config = await (await fetch('./nsh.json')).json();
+      const player = await createPlayer(document.getElementById('app'), {
+        wasm: './runtime/nsh-browser.wasm',
+        host: createHost(),
+        onError(message) { console.error(message); },
+      });
+      await player.runModule(new URL('./app/App.js', location.href).href, { appId: config.id, capabilities: JSON.stringify(config.capabilities) });
+      status.remove();
+    } catch (error) { status.textContent = `无法启动编辑器：${error.message}`; console.error(error); }
+  </script>
+</body>
+</html>
