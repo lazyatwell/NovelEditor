@@ -1,0 +1,5 @@
+{
+  "name": "Novel Editor Storage QA",
+  "id": "app.noveleditor.storageqa",
+  "capabilities": { "statusBar": true, "host": ["workspace.read", "workspace.write", "workspace.file"], "fs": { "read": ["${dataDir}"], "write": ["${dataDir}"] } }
+}

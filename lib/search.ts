@@ -85,3 +85,34 @@ export function replacementSteps(matches: SearchMatch[], replacement: string) {
     },
   }));
 }
+
+export interface ReplacementRequest { query: string; replacement: string; caseSensitive: boolean }
+
+/** The same literal/formatting rules as the editor transaction, for chapters
+ * which are not mounted in an editor. Offsets always refer to the source tree. */
+export function replaceInDocument(source: RichNode, request: ReplacementRequest): { doc: RichNode; count: number } {
+  const matches = findMatches(source, request.query, request.caseSensitive);
+  replacementSteps(matches, request.replacement); // Validate before changing any chapter.
+  const visit = (node: RichNode, before: number): RichNode[] => {
+    if (node.type === 'text') {
+      const end = before + node.text!.length;
+      const hits = matches.filter(match => match.from < end && match.to > before);
+      if (!hits.length) return [node];
+      let offset = 0;
+      const result: RichNode[] = [];
+      for (const hit of hits) {
+        const start = Math.max(0, hit.from - before);
+        if (start > offset) result.push({ ...node, text: node.text!.slice(offset, start) });
+        if (hit.from >= before && request.replacement) result.push({ type: 'text', text: request.replacement,
+          ...(hit.marks.length ? { marks: hit.marks } : {}) });
+        offset = Math.min(node.text!.length, hit.to - before);
+      }
+      if (offset < node.text!.length) result.push({ ...node, text: node.text!.slice(offset) });
+      return result;
+    }
+    if (!node.content) return [node];
+    let position = node.type === 'doc' ? 0 : before + 1;
+    return [{ ...node, content: node.content.flatMap(child => { const next = visit(child, position); position += nodeSize(child); return next; }) }];
+  };
+  return { doc: matches.length ? visit(source, 0)[0]! : source, count: matches.length };
+}

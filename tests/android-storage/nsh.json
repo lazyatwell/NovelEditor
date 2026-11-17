@@ -1,0 +1,7 @@
+{
+  "name": "Novel Storage QA",
+  "id": "app.noveleditor.storageqa017",
+  "version": "1.0.0",
+  "build": 1,
+  "capabilities": { "statusBar": true, "host": ["workspace.file"] }
+}

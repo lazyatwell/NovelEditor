@@ -45,7 +45,10 @@ export function nodeHTML(node: RichNode, includeComments = true): string {
 export function exportHTML(book: Book, section: Section, includeComments: boolean, history?: Snapshot): string {
   const chapters = history?.chapters ?? book.chapters;
   const title = `${book.title} · ${history?.label ?? sections.find((s) => s.id === section)!.label}`;
-  let body = nodeHTML(section === 'writing' ? manuscript({ chapters }) : book[section], includeComments);
+  let body = section === 'characters'
+    ? book.characters.map((character) => `<h1>${escapeHTML(character.name)}</h1>${nodeHTML(character.doc, includeComments)}`).join('')
+    : section === 'ideas' ? book.ideas.map((idea) => `<h1>${escapeHTML(idea.title)}</h1>${nodeHTML(idea.doc, includeComments)}`).join('')
+    : nodeHTML(section === 'writing' ? manuscript({ chapters }) : book[section], includeComments);
   if (includeComments && section === 'writing') {
     const comments = chapters.flatMap((chapter) => chapter.comments.map((comment) => `<li><strong>${escapeHTML(chapterLabel({ chapters }, chapter))}</strong><blockquote>${escapeHTML(comment.quote)}</blockquote><p>${escapeHTML(comment.text).replace(/\n/g, '<br>')}</p></li>`));
     if (comments.length) body += `<section class="annotations"><h2>正文批注</h2><ol>${comments.join('')}</ol></section>`;

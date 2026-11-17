@@ -1,8 +1,8 @@
 import { View, Text, signal, computed, effect, cleanup } from 'nsh';
-import { command, setTextSelection } from 'nsh/base';
+import { command, setTextSelection, Dialog } from 'nsh/base';
 import type { createRichEditor } from 'nsh/base';
 import { Action, Field } from './ui.tsx';
-import { findMatches, replacementSteps } from '../lib/search.ts';
+import { findMatches, replacementSteps, type ReplacementRequest } from '../lib/search.ts';
 import type { RichNode } from '../lib/model.ts';
 
 export function SearchReplace(props: {
@@ -10,6 +10,7 @@ export function SearchReplace(props: {
   onChange: () => void;
   onClose: () => void;
   scope: string;
+  onReplaceOthers?: (request: ReplacementRequest) => { count: number; chapters: number };
 }) {
   const editor = props.editor;
   const query = signal('');
@@ -18,6 +19,7 @@ export function SearchReplace(props: {
   const revision = signal(0);
   const selected = signal(0);
   const message = signal('');
+  const pending = signal<ReplacementRequest | null>(null);
   const matches = computed(() => {
     revision();
     return findMatches(editor.getJSON() as RichNode, query(), caseSensitive());
@@ -42,11 +44,13 @@ export function SearchReplace(props: {
   };
   const replace = (all: boolean) => {
     const found = matches();
-    if (!found.length || editor.composing) return;
+    if ((!found.length && !(all && props.onReplaceOthers && query())) || editor.composing) return;
+    const request = { query: query(), replacement: replacement(), caseSensitive: caseSensitive() };
     const targets = all ? found : [found[index()]!];
-    const nextPosition = targets[0]!.from + replacement().length;
+    const nextPosition = (targets[0]?.from ?? 1) + request.replacement.length;
     try {
-      editor.dispatch({ steps: replacementSteps(targets, replacement()), meta: { 'closeHistory$': true } });
+      const steps = replacementSteps(targets, request.replacement);
+      if (steps.length) editor.dispatch({ steps, meta: { 'closeHistory$': true } });
       // Keep subsequent typing out of this undo event, too.
       editor.dispatch({ steps: [], meta: { 'closeHistory$': true } });
       props.onChange();
@@ -55,6 +59,7 @@ export function SearchReplace(props: {
       selected.set(Math.max(0, next));
       message.set(`已替换 ${targets.length} 处，可使用工具栏撤销。`);
       if (matches().length) locate(selected());
+      if (props.onReplaceOthers && (all || !matches().length)) pending.set(request);
     } catch (error) {
       message.set(error instanceof Error ? error.message : String(error));
     }
@@ -74,9 +79,26 @@ export function SearchReplace(props: {
     <View class="flex-row flex-wrap items-center gap-2">
       <View class="flex-1 min-w-[140px]"><Field id="replace-text" value={replacement()} placeholder="替换为（留空则删除匹配文字）" onChange={(value) => { replacement.set(value); message.set(''); }} /></View>
       <Action label="替换此处" id="replace-one" disabled={!matches().length} onPress={() => replace(false)} />
-      <Action label="全部替换" id="replace-all" disabled={!matches().length} onPress={() => replace(true)} />
+      <Action label="全部替换" id="replace-all" disabled={!matches().length && !(props.onReplaceOthers && query())} onPress={() => replace(true)} />
     </View>
     <If when={query() && !matches().length && !message()}><Text class="text-xs text-[#8b967d]">没有找到匹配文字</Text></If>
     <If when={message()}><Text testID="replace-status" class="text-xs text-[#6c8061] dark:text-[#becfb4]">{message()}</Text></If>
+    <If when={pending()}><Dialog testID="replace-book-dialog" accessibilityLabel="全本搜索替换" animation="none"
+      onOpenChange={({ open }) => { if (!open) pending.set(null); }} class="flex-1 items-center justify-center p-5">
+      <View class="w-full max-w-[420px] rounded-xl bg-[#fcfdf9] dark:bg-[#222b25] p-5 gap-4">
+        <Text class="text-base font-semibold text-[#344a38] dark:text-[#d1e1d0]">是否对其他章节进行搜索替换</Text>
+        <Text class="text-sm leading-6 text-[#7b8974]">沿用本次查找文字、替换内容和大小写设置，替换本作品其他章节的全部匹配。替换前自动保留正文历史。</Text>
+        <View class="flex-row justify-end gap-3"><Action id="replace-book-no" label="否" onPress={() => pending.set(null)} />
+          <Action id="replace-book-yes" label="是" primary onPress={() => {
+            const request = pending(); if (!request || !props.onReplaceOthers) return;
+            try {
+              const result = props.onReplaceOthers(request);
+              pending.set(null);
+              message.set(result.count ? `其他 ${result.chapters} 章已替换 ${result.count} 处，替换前正文已存为历史。` : '其他章节没有匹配文字。');
+            } catch (error) { pending.set(null); message.set(error instanceof Error ? error.message : String(error)); }
+          }} />
+        </View>
+      </View>
+    </Dialog></If>
   </View>;
 }

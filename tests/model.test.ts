@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialWorkspace, createBook, insertChapter, chapterLabel, document, plainText, wordCount, snapshot, backup, parseBackup, validateWorkspace, manuscript, removeAnnotation } from '../lib/model.ts';
+import { initialWorkspace, createBook, createCharacter, characterName, insertChapter, chapterLabel, document, plainText, wordCount, snapshot, backup, parseBackup, validateWorkspace, manuscript, removeAnnotation } from '../lib/model.ts';
 import { exportHTML, nodeHTML, safeFilename } from '../lib/export.ts';
 
 test('inserting before and after preserves bodies and renumbers the whole manuscript', () => {
@@ -22,7 +22,7 @@ test('Chinese character counts exclude punctuation and include astral Han charac
 test('each book and section owns independent documents', () => {
   const one = createBook('甲'), two = createBook('乙');
   one.outline = document('甲的大纲'); one.chapters[0]!.doc = document('甲的正文');
-  assert.equal(plainText(one.ideas), ''); assert.equal(plainText(two.chapters[0]!.doc), '');
+  assert.deepEqual(one.ideas, []); assert.equal(plainText(two.chapters[0]!.doc), '');
 });
 test('snapshots are independent full manuscript copies', () => {
   const book = createBook('作品'); book.chapters[0]!.doc = document('初稿');
@@ -42,7 +42,7 @@ test('backup round trip keeps books, formatting, annotations, history and prefer
 });
 test('rejects unknown versions, broken positions, duplicate IDs and malformed rich documents', () => {
   const mutations = [
-    (v: any) => { v.version = 2; },
+    (v: any) => { v.version = 99; },
     (v: any) => { v.position.chapterId = 'missing'; },
     (v: any) => { v.books.push(v.books[0]); },
     (v: any) => { v.books[0].chapters = []; },
@@ -84,4 +84,64 @@ test('historical exports use historical text rather than the current draft', () 
 test('exports escape untrusted content and block script links/styles', () => {
   assert.equal(nodeHTML({ type: 'text', text: '<img>', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }, { type: 'textStyle', attrs: { color: 'red;position:fixed' } }] }), '<span style="">&lt;img&gt;</span>');
   assert.equal(safeFilename('../test:<x>'), '.._test__x_');
+});
+
+test('character names are required, trimmed and independent of their documents', () => {
+  for (const name of ['', ' \n\t', '　']) {
+    assert.throws(() => createCharacter(name), /人物姓名/);
+    assert.throws(() => characterName(name), /人物姓名/);
+  }
+  const one = createCharacter('  林舟  '), two = createCharacter('林舟');
+  assert.equal(one.name, '林舟'); assert.notEqual(one.id, two.id);
+  one.doc = document('主角设定'); assert.equal(plainText(two.doc), '');
+});
+
+test('version 1 notes migrate without losing formatting or the saved character position', () => {
+  const legacy: any = initialWorkspace(); legacy.version = 1; legacy.books[0].ideas = document(); delete legacy.position.ideaId;
+  delete legacy.position.characterId; legacy.position.section = 'characters';
+  legacy.position.anchor = 3; legacy.position.head = 4;
+  const doc = document('原来的人物设定');
+  doc.content![0]!.content![0]!.marks = [{ type: 'bold' }];
+  legacy.books[0].characters = doc;
+  const migrated = validateWorkspace(legacy), character = migrated.books[0]!.characters[0]!;
+  assert.equal(migrated.version, 4); assert.equal(character.name, '原有人设');
+  assert.deepEqual(character.doc, doc); assert.equal(migrated.position.characterId, character.id);
+  assert.equal(migrated.position.head, 4); assert.equal(legacy.version, 1);
+  assert.deepEqual(legacy.books[0].characters, doc);
+  assert.deepEqual(validateWorkspace(migrated), migrated);
+  assert.deepEqual(parseBackup(backup(migrated)), migrated);
+  legacy.books[0].characters = document();
+  const empty = validateWorkspace(legacy);
+  assert.deepEqual(empty.books[0]!.characters, []); assert.equal(empty.position.characterId, '');
+  legacy.books[0].characters = { type: 'doc', content: [{ type: 'horizontalRule' }] };
+  assert.equal(validateWorkspace(legacy).books[0]!.characters.length, 1);
+});
+
+test('character backup and export retain every name, rich document and active entry', () => {
+  const value = initialWorkspace(), book = value.books[0]!;
+  const one = createCharacter('林舟<script>'), two = createCharacter('沈月');
+  one.doc = document('主角的来处'); one.doc.content![0]!.content![0]!.marks = [{ type: 'italic' }];
+  two.doc = document('另一位人物'); book.characters.push(one, two);
+  value.position = { ...value.position, section: 'characters', characterId: two.id, anchor: 2, head: 3 };
+  assert.deepEqual(parseBackup(backup(value)), value);
+  const html = exportHTML(book, 'characters', false);
+  assert.match(html, /<h1>林舟&lt;script&gt;<\/h1><p><em>主角的来处<\/em><\/p>/);
+  assert.match(html, /<h1>沈月<\/h1><p>另一位人物<\/p>/);
+  assert.doesNotMatch(html, /<script>/);
+});
+
+test('character validation rejects missing names, malformed contents, duplicate IDs and dangling positions', () => {
+  const mutations = [
+    (v: any) => { v.books[0].characters[0].name = '　 '; },
+    (v: any) => { delete v.books[0].characters[0].name; },
+    (v: any) => { v.books[0].characters[0].id = ''; },
+    (v: any) => { v.books[0].characters[0].doc = {}; },
+    (v: any) => { v.books[0].characters.push(v.books[0].characters[0]); },
+    (v: any) => { v.books[0].characters = document('旧结构不能冒充新版'); },
+    (v: any) => { v.position.characterId = 'missing'; },
+  ];
+  for (const mutate of mutations) {
+    const value = initialWorkspace(); value.books[0]!.characters.push(createCharacter('甲'));
+    mutate(value); assert.throws(() => validateWorkspace(value));
+  }
 });

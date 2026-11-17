@@ -11,7 +11,8 @@ const server = createServer(async (request, response) => {
     if (request.method !== 'GET' && request.method !== 'HEAD') { response.writeHead(405); response.end(); return; }
     const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
     let content, extension;
-    if (sourceMap.has(path)) { content = await compileFile(sourceMap.get(path)); extension = '.js'; }
+    if (path === '/v1/updates/web') { content = 'null'; extension = '.json'; }
+    else if (sourceMap.has(path)) { content = await compileFile(sourceMap.get(path)); extension = '.js'; }
     else {
       const directory = path.startsWith('/runtime/') ? resolve(root, '.tools/nsh/runtime/web') : resolve(root, 'web');
       const suffix = path.startsWith('/runtime/') ? path.slice('/runtime/'.length) : path === '/' ? 'index.html' : path.slice(1);

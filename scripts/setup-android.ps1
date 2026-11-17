@@ -99,5 +99,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Android SDK installation failed.' }
 foreach ($required in @('platforms/android-35/android.jar', 'build-tools/35.0.1/aapt2.exe', 'build-tools/35.0.1/zipalign.exe', 'build-tools/35.0.1/apksigner.bat', 'platform-tools/adb.exe')) {
     if (-not (Test-Path -LiteralPath (Join-Path $env:ANDROID_HOME $required))) { throw "Missing SDK component: $required" }
 }
-Write-Host 'Android SDK ready. In a new PowerShell terminal, run: . .\scripts\android-env.ps1'
-Write-Host 'NSH must also be allowed to execute before APK packaging can succeed.'
+$nshBinary = Join-Path $projectDir '.tools/nsh/bin/nsh.exe'
+if (-not (Test-Path -LiteralPath $nshBinary)) { throw 'NSH is missing. Run scripts/setup.ps1 first, then rerun this script.' }
+& $nshBinary component add android
+if ($LASTEXITCODE -ne 0) { throw 'NSH Android component installation failed.' }
+foreach ($required in @('release/classes.dex', 'release/lib/arm64-v8a/libnsh.so')) {
+    if (-not (Test-Path -LiteralPath (Join-Path $projectDir ".tools/nsh/runtime/android/$required"))) { throw "Missing NSH Android runtime: $required" }
+}
+Write-Host 'Android SDK and NSH Android runtime ready. In a new PowerShell terminal: . .\scripts\android-env.ps1'

@@ -1,0 +1,12 @@
+{
+  "name": "独立保存验收",
+  "id": "app.noveleditor.autosaveqa017",
+  "version": "1.0.0",
+  "build": 1,
+  "appearance": "light",
+  "capabilities": {
+    "statusBar": true,
+    "clipboard": true,
+    "host": ["workspace.file", "files.save", "files.open", "editor.keepKeyboard", "editor.cursorTap", "editor.keyboard"]
+  }
+}

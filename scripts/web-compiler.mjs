@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 const bytes = await readFile(new URL('../.tools/nsh-playground.wasm', import.meta.url)).catch(() => { throw new Error('缺少 NSH Web 编译器。请先运行 npm run setup。'); });
-if (createHash('sha256').update(bytes).digest('hex') !== '1d97dc61f91b2742de74fed66ca2a69df2598e0282fe89dd942b939ac32c3412') throw new Error('NSH Web 编译器 SHA256 与项目锁定版本不一致。');
+if (createHash('sha256').update(bytes).digest('hex') !== 'b55ba8b235ba3734de1e50eb51b200d107988bc2ed9f9b5480797afbde11f922') throw new Error('NSH Web 编译器 SHA256 与项目锁定版本不一致。');
 const module = await WebAssembly.compile(bytes);
 const imports = {};
 let wasm;

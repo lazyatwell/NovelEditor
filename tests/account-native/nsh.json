@@ -1,0 +1,5 @@
+{
+  "name": "Novel Editor Account QA",
+  "id": "app.noveleditor.accountqa",
+  "capabilities": { "statusBar": true, "network": { "hosts": [] }, "process": { "execute": ["novel-editor-vault.exe"] }, "fs": { "read": ["${dataDir}"], "write": ["${dataDir}"] } }
+}

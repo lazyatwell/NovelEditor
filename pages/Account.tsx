@@ -1,0 +1,307 @@
+import { Scroll, Text, View, cleanup, keyboardFrame, signal } from 'nsh';
+import { Action, Field, Label, PasswordField, Rule } from '../components/ui.tsx';
+import { account } from '../store.ts';
+import { saveFile } from '../lib/files.ts';
+
+export function AccountPage(props: { onBack: () => void }) {
+  const mode = signal<'login' | 'register'>('login'),
+    resetting = signal(false),
+    visible = signal(false);
+  const name = signal(account.username()),
+    password = signal(''),
+    code = signal(''),
+    newPassword = signal(''),
+    resetCode = signal(''),
+    resetVisible = signal(false),
+    error = signal(''),
+    working = signal(false);
+  const choosing = signal(false),
+    selected = signal<string[]>([]),
+    archives = signal(false),
+    discard = signal('');
+  let onScreen = true;
+  cleanup(() => { onScreen = false; });
+  const act = async (work: () => Promise<unknown>) => {
+    if (working()) return;
+    working.set(true);
+    error.set('');
+    try {
+      await work();
+    } catch (e) {
+      error.set(e instanceof Error ? e.message : String(e));
+    } finally {
+      working.set(false);
+    }
+  };
+  const pick = (key: string) =>
+    selected.set(selected().includes(key) ? selected().filter((x) => x !== key) : [...selected(), key]);
+  const change = (m: 'login' | 'register') => {
+    mode.set(m);
+    code.set('');
+    password.set('');
+    visible.set(false);
+    resetting.set(false);
+    newPassword.set('');
+    resetCode.set('');
+    resetVisible.set(false);
+    error.set('');
+  };
+  const submit = () =>
+    void act(async () => {
+      const action = mode();
+      await account.authenticate(action, name(), password(), code());
+      password.set('');
+      code.set('');
+      visible.set(false);
+      if (action === 'login' && onScreen) props.onBack();
+    });
+  return (
+    <View class="flex-1 min-h-0 bg-background" style={{
+      paddingTop: 'env(safe-area-inset-top)',
+      paddingLeft: 'env(safe-area-inset-left)',
+      paddingRight: 'env(safe-area-inset-right)',
+      paddingBottom: keyboardFrame().height > 0 ? 'env(keyboard-inset-height)' : 'env(safe-area-inset-bottom)',
+    }}>
+      <View class="shrink-0 flex-row items-center gap-3 border-b border-border px-4 py-3">
+        <Action id="account-back" label="返回书架" onPress={props.onBack} disabled={working()} />
+        <Text class="text-lg font-semibold text-foreground">账号与同步</Text>
+      </View>
+      <Scroll class="flex-1" keyboardShouldPersistTaps="always">
+        <View class="w-full max-w-[600px] self-center px-5 py-6 gap-4">
+          <Text testID="sync-status" class="text-sm text-muted-foreground">
+            {account.status()}
+          </Text>
+          <If when={!account.username() || account.expired()}>
+            <View class="flex-row flex-wrap gap-1">
+              <Action label="登录" active={mode() === 'login'} onPress={() => change('login')} />
+              <Action label="邀请码开户" active={mode() === 'register'} onPress={() => change('register')} />
+            </View>
+            <Field
+              id="account-name"
+              maxLength={50}
+              placeholder="用户名"
+              value={name()}
+              onChange={(v) => name.set(v)}
+            />
+            <PasswordField
+              id="account-password"
+              visible={visible()}
+              toggle={() => visible.set(!visible())}
+              placeholder={mode() === 'login' ? '密码' : '密码（至少 10 字节）'}
+              value={password()}
+              onChange={(v) => password.set(v)}
+            />
+            <If when={mode() !== 'login'}>
+              <Field
+                id="account-code"
+                masked
+                maxLength={50}
+                placeholder="一次性邀请码"
+                value={code()}
+                onChange={(v) => code.set(v)}
+              />
+            </If>
+            <Action
+              id="account-submit"
+              primary
+              label={working() ? '处理中…' : mode() === 'register' ? '创建账号' : '登录账号'}
+              disabled={working() || !name().trim() || !password() || (mode() !== 'login' && !code().trim())}
+              onPress={submit}
+            />
+          </If>
+          <If when={!!account.username()}>
+            <Text class="text-xl font-semibold text-foreground">{account.username()}</Text>
+            <If when={!account.expired()}>
+              <Action
+                id="account-reset"
+                label={resetting() ? '取消重设' : '重设密码'}
+                disabled={working()}
+                onPress={() => {
+                  const next = !resetting();
+                  change('login');
+                  resetting.set(next);
+                }}
+              />
+              <If when={resetting()}>
+                <PasswordField
+                  id="reset-password"
+                  placeholder="新密码（至少 10 字节）"
+                  visible={resetVisible()}
+                  toggle={() => resetVisible.set(!resetVisible())}
+                  value={newPassword()}
+                  onChange={(v) => newPassword.set(v)}
+                />
+                <Field
+                  id="reset-code"
+                  masked
+                  maxLength={50}
+                  placeholder="一次性重置码"
+                  value={resetCode()}
+                  onChange={(v) => resetCode.set(v)}
+                />
+                <Action
+                  id="reset-submit"
+                  primary
+                  label="确认重设密码"
+                  disabled={working() || !newPassword() || !resetCode().trim()}
+                  onPress={() =>
+                    void act(async () => {
+                      await account.resetPassword(newPassword(), resetCode());
+                      change('login');
+                    })
+                  }
+                />
+              </If>
+            </If>
+            <View class="flex-row flex-wrap gap-2">
+              <Action
+                id="sync-now"
+                primary
+                label="同步云端"
+                disabled={working() || account.expired()}
+                onPress={() => void act(account.synchronize)}
+              />
+              <Action
+                id="bind-guest"
+                label="选择本机作品"
+                disabled={working()}
+                onPress={() =>
+                  void act(async () => {
+                    await account.loadGuest();
+                    choosing.set(true);
+                    selected.set([]);
+                    archives.set(false);
+                  })
+                }
+              />
+            </View>
+            <If when={choosing()}>
+              <Rule />
+              <Label text="选择加入账号的本机作品" />
+              <Each of={account.guestBooks()} key={(b) => b.id}>
+                {(b) => (
+                  <Action
+                    label={(selected().includes(b().id) ? '已选 · ' : '') + b().title}
+                    active={selected().includes(b().id)}
+                    onPress={() => pick(b().id)}
+                  />
+                )}
+              </Each>
+              <If when={account.guestArchives() > 0}>
+                <Action
+                  label={'已删除作品历史（' + account.guestArchives() + '）'}
+                  active={archives()}
+                  onPress={() => archives.set(!archives())}
+                />
+              </If>
+              <If when={!account.guestBooks().length && !account.guestArchives()}>
+                <Label text="本机没有待加入的作品" />
+              </If>
+              <View class="flex-row gap-2">
+                <Action
+                  id="bind-confirm"
+                  primary
+                  label="加入所选内容"
+                  disabled={working() || (!selected().length && !archives())}
+                  onPress={() =>
+                    void act(async () => {
+                      await account.adopt(selected(), archives());
+                      choosing.set(false);
+                    })
+                  }
+                />
+                <Action label="收起" onPress={() => choosing.set(false)} />
+              </View>
+            </If>
+            <If when={account.conflicts().length > 0}>
+              <Rule />
+              <Label text="待处理的本机冲突稿" />
+              <Each of={account.conflicts()} key={(c) => c.id}>
+                {(c) => (
+                  <View class="gap-2">
+                    <Text class="text-sm text-foreground">{new Date(c().when).toLocaleString()}</Text>
+                    <View class="flex-row flex-wrap gap-1">
+                      <Action
+                        label="下载本机冲突稿"
+                        onPress={() =>
+                          void act(() =>
+                            saveFile('拾墨-本机冲突稿.json', account.conflictBackup(c()), 'application/json'),
+                          )
+                        }
+                      />
+                      <Action
+                        label={c().copied ? '已另存本机副本' : '另存本机副本'}
+                        disabled={!!c().copied}
+                        onPress={() => void act(() => account.resolveConflict(c().id, 'copy'))}
+                      />
+                      <Action
+                        label={discard() === c().id ? '确认采用云端并移除冲突稿' : '采用云端版'}
+                        onPress={() => {
+                          if (discard() === c().id) void act(() => account.resolveConflict(c().id, 'cloud'));
+                          else discard.set(c().id);
+                        }}
+                      />
+                    </View>
+                  </View>
+                )}
+              </Each>
+            </If>
+            <If when={account.bookmarks().length > 0}>
+              <Rule />
+              <Label text="从其他设备继续" />
+              <Each of={account.bookmarks()}>
+                {(p) => (
+                  <Action
+                    label={p().label + ' · 继续写作'}
+                    onPress={() =>
+                      void act(async () => {
+                        await account.jump(p());
+                        props.onBack();
+                      })
+                    }
+                  />
+                )}
+              </Each>
+            </If>
+            <Rule />
+            <Action
+              id="account-devices"
+              label="查看登录设备"
+              disabled={working() || account.expired()}
+              onPress={() => void act(account.listDevices)}
+            />
+            <Each of={account.devices()} key={(d) => d.id}>
+              {(d) => (
+                <View class="flex-row items-center justify-between">
+                  <Text class="text-sm text-foreground">
+                    {d().label + (d().current ? ' · 当前设备' : '')}
+                  </Text>
+                  <If when={!d().current}>
+                    <Action label="撤销会话" onPress={() => void act(() => account.revoke(d().id))} />
+                  </If>
+                </View>
+              )}
+            </Each>
+            <Action
+              id="account-logout"
+              label="退出账号"
+              disabled={working()}
+              onPress={() =>
+                void act(async () => {
+                  await account.logout();
+                  choosing.set(false);
+                  change('login');
+                })
+              }
+            />
+          </If>
+          <If when={!!error()}>
+            <Text testID="account-error" class="text-sm text-destructive">
+              {error()}
+            </Text>
+          </If>
+        </View>
+      </Scroll>
+    </View>
+  );
+}

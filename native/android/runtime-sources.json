@@ -1,0 +1,216 @@
+{
+  "version": "0.5.1",
+  "repository": "longbridge/nsh",
+  "ref": "v0.5.1",
+  "path": "crates/nsh-platform-android/java/com/longbridge/nsh",
+  "files": [
+    {
+      "name": "A11y.java",
+      "sha": "8e2039d91af3a85614041e0fd5ed6a610bbb6e03"
+    },
+    {
+      "name": "AppActivity.java",
+      "sha": "7f72a7219c994f305e2abba376b6fb99a717929c"
+    },
+    {
+      "name": "Audio.java",
+      "sha": "56981aa2b90ae0b29fbc4429563ec800464f6341"
+    },
+    {
+      "name": "BackCallbacks.java",
+      "sha": "1c7da08e13c003bd8af50463ccb4e8c172e98251"
+    },
+    {
+      "name": "Backdrop.java",
+      "sha": "a19692bbeb9bf7e63b6d8457803af607950a2421"
+    },
+    {
+      "name": "Blur.java",
+      "sha": "3cf46ffae701c0f98e63c3476f3577b959f27704"
+    },
+    {
+      "name": "Box.java",
+      "sha": "62155b6262e04d46494b42d0e1799b70ca4d79b3"
+    },
+    {
+      "name": "CanvasBox.java",
+      "sha": "e6dd25b5ab5e48be2ce1a0960111ded47ba35042"
+    },
+    {
+      "name": "ComponentBox.java",
+      "sha": "6faccdda8141433ffd8552ad4e29ed2cae244046"
+    },
+    {
+      "name": "Decor.java",
+      "sha": "ed92a2453100bbe345adff01528691f699030ecb"
+    },
+    {
+      "name": "DevActivity.java",
+      "sha": "1d983f8c3bbf4758cf75688564743a5ccbec48c5"
+    },
+    {
+      "name": "Effects.java",
+      "sha": "2df7ce0c84ebb9abdf3bd2eb233d8f145b0e84cb"
+    },
+    {
+      "name": "FileRoots.java",
+      "sha": "a1e5003e579f1e14a3c6dd858b1bb521391975de"
+    },
+    {
+      "name": "FilesProvider.java",
+      "sha": "431ec884d1a48f14d30ac4266190c458ef94d579"
+    },
+    {
+      "name": "ImageBox.java",
+      "sha": "dcc719d90f8f1440301e65ef96dcd20b00cec71d"
+    },
+    {
+      "name": "Images.java",
+      "sha": "d2e8f348facb45102cf5119518ab04aa1ba647d3"
+    },
+    {
+      "name": "InputBox.java",
+      "sha": "dc1da4dbfcc1c3f719d88cbfe174065628bbbd6c"
+    },
+    {
+      "name": "InputContent.java",
+      "sha": "1781a4668eecb1d860e0fb60870d75c5a7f4d2f4"
+    },
+    {
+      "name": "Json.java",
+      "sha": "8d0820b8823ed2e255d301d83ec4c987bb522ad2"
+    },
+    {
+      "name": "KeyboardAnimation.java",
+      "sha": "419b35ca2d7625b1e6ce5ddf14527cbeef595657"
+    },
+    {
+      "name": "ModalHost.java",
+      "sha": "a6057b929722477035bca2d4143e8c1cadc92455"
+    },
+    {
+      "name": "Mounter.java",
+      "sha": "8d9da294ae36025968165c2354bb946b3bdd6f40"
+    },
+    {
+      "name": "Native.java",
+      "sha": "faf92af0f3fb11bdede93496905bb284edc0cd28"
+    },
+    {
+      "name": "NavTransition.java",
+      "sha": "d4400531bf88361fc9edf31fcc39829b5a4af883"
+    },
+    {
+      "name": "Net.java",
+      "sha": "7fa7c32d5e657d8f61430d3b26941b5fbc8922b0"
+    },
+    {
+      "name": "Node.java",
+      "sha": "9697329130df439f16bc3c8c0cc1b83c0edc1b72"
+    },
+    {
+      "name": "Notifications.java",
+      "sha": "560915bcde876bd32dcad5396430dd92618a6682"
+    },
+    {
+      "name": "NshCacheOptions.java",
+      "sha": "78aa19c39730d7c5505b0b349f9b5a1863dd7a4b"
+    },
+    {
+      "name": "NshComponent.java",
+      "sha": "10da0522d19c72c40875bdcd1e5959a40ae19c01"
+    },
+    {
+      "name": "NshComponentContext.java",
+      "sha": "db95d5ec8c3ff8a4311cb5ef7e23166b41222485"
+    },
+    {
+      "name": "NshHostReply.java",
+      "sha": "5be1dcc9e9690364b314ba966cdbc6ac4ea6f782"
+    },
+    {
+      "name": "NshPackage.java",
+      "sha": "c17648222ac298d08f2925b9095b742093d51580"
+    },
+    {
+      "name": "NshScrollHandle.java",
+      "sha": "6f3c27038aff901c289999a24e474ec016b80e2f"
+    },
+    {
+      "name": "NshScrollListener.java",
+      "sha": "d1e2d274763d41376495400c9168b68a1e8ab1fa"
+    },
+    {
+      "name": "NshTrust.java",
+      "sha": "b326de9d124b2e46ef99ed506a4f931b98aa38ba"
+    },
+    {
+      "name": "NshView.java",
+      "sha": "7cb4b247a90ba06d810f145894cbf30035f5e82d"
+    },
+    {
+      "name": "Picker.java",
+      "sha": "92d213922d00d1d8db501a8553e41f0a7c4f385c"
+    },
+    {
+      "name": "Pictures.java",
+      "sha": "2e66457c1aed3bab92e3d5829de5551ad7038d45"
+    },
+    {
+      "name": "Pressable.java",
+      "sha": "dbc5be6667a148b98270e1c9c8473da5d09dd927"
+    },
+    {
+      "name": "ScrollBox.java",
+      "sha": "88fd89ed4f23c0e2e6498594db4a3cd29da46877"
+    },
+    {
+      "name": "SelectableView.java",
+      "sha": "6f5b9927c08a48e817c1f5e09d7a8506b1f62014"
+    },
+    {
+      "name": "SelectionHandle.java",
+      "sha": "7d06340b2360301655e4f29100a968e01a62234e"
+    },
+    {
+      "name": "StackBox.java",
+      "sha": "57e692500110c9a02eebcb4f9c92e69305cabf9c"
+    },
+    {
+      "name": "SystemUi.java",
+      "sha": "741c2d90dbe7db0b0cb7ae0d391176b39fff861d"
+    },
+    {
+      "name": "TabBarComponent.java",
+      "sha": "e93d5927727bbdbfb46771b10b9c365c0795a755"
+    },
+    {
+      "name": "TestAgent.java",
+      "sha": "c9d4433e568e8ed79ff942f85b158a06f14ba905"
+    },
+    {
+      "name": "TextBox.java",
+      "sha": "0f8998f01f94c503539e8875aa74aa2b37d813a5"
+    },
+    {
+      "name": "TextLayouts.java",
+      "sha": "94c5ff647bc8a7f08638c6394d32e82bb57177fa"
+    },
+    {
+      "name": "TouchTracker.java",
+      "sha": "b91468306bbbb0815afd4fdaf6fc202aed16e7ed"
+    },
+    {
+      "name": "VideoBox.java",
+      "sha": "d2190d4007d565c6bc097934bd3db062f4806a10"
+    },
+    {
+      "name": "WebBox.java",
+      "sha": "bbe4e9584c758611fc3f5bff8dbc166511b63584"
+    },
+    {
+      "name": "WidgetBox.java",
+      "sha": "e2e0cff064ceb44895c1070ff5c1ac2dcb413596"
+    }
+  ]
+}

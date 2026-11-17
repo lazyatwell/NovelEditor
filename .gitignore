@@ -1,8 +1,12 @@
 .tools/
+.env
+.env.*
+!.env.example
 .nsh/
 node_modules/
 dist/
 test-results/
+backups/
 *.log
 *.jks
 *.keystore

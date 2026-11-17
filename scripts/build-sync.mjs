@@ -1,0 +1,116 @@
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build as buildWeb } from './web-build.mjs';
+import { checkedVersion } from './client-versions.mjs';
+
+const root = fileURLToPath(new URL('../', import.meta.url)),
+  tools = join(root, '.tools'),
+  dist = join(root, 'dist');
+const { version } = JSON.parse(readFileSync(join(root, 'nsh.json'), 'utf8'));
+const release = target => version + '-build' + checkedVersion(target).build;
+const env = {
+  ...process.env,
+  GOCACHE: join(tools, 'go-build'),
+  GOMODCACHE: join(tools, 'go-mod'),
+  GOPATH: join(tools, 'go-path'),
+  CGO_ENABLED: '0',
+  GOTOOLCHAIN: 'local',
+};
+const go = (platform, arch, output, pkg, flags = '-s -w') =>
+  run('go', ['build', '-trimpath', '-ldflags', flags, '-o', output, pkg], join(root, 'server'), {
+    ...env,
+    GOOS: platform,
+    GOARCH: arch,
+  });
+function run(cmd, args, cwd = root, environment = process.env) {
+  const child = spawnSync(cmd, args, { cwd, env: environment, stdio: 'inherit', windowsHide: true });
+  if (child.error) throw child.error;
+  if (child.status !== 0) throw new Error(cmd + ' exited ' + child.status);
+}
+function files(directory) {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory() ? files(join(directory, entry.name)) : [join(directory, entry.name)],
+  );
+}
+mkdirSync(tools, { recursive: true });
+const helper = join(tools, 'nsh', 'bin', 'novel-editor-vault.exe');
+const mode = process.argv[2] ?? 'local';
+if (mode === 'local') {
+  const platform = process.platform === 'win32' ? 'windows' : process.platform;
+  go(
+    platform,
+    process.arch === 'arm64' ? 'arm64' : 'amd64',
+    join(tools, 'novel-sync-test' + (platform === 'windows' ? '.exe' : '')),
+    '.',
+  );
+  if (platform === 'windows')
+    go('windows', process.arch === 'arm64' ? 'arm64' : 'amd64', helper, './cmd/novel-vault');
+} else if (mode === 'windows') {
+  const out = join(dist, 'windows', release('windows'));
+  mkdirSync(out, { recursive: true });
+  const stage = mkdtempSync(join(tools, 'windows-stage-')),
+    folder = join(out, 'NovelEditor');
+  run(process.execPath, [
+    'scripts/nsh.mjs',
+    'package',
+    '.',
+    '--target',
+    'windows',
+    '--name',
+    'NovelEditor',
+    '--out',
+    stage,
+  ]);
+  mkdirSync(folder, { recursive: true });
+  cpSync(join(stage, 'NovelEditor', 'nsh'), join(folder, 'nsh'), { recursive: true });
+  cpSync(join(stage, 'NovelEditor', 'NovelEditor.exe'), join(folder, 'NovelEditor-runtime.exe'));
+  go('windows', 'amd64', join(folder, 'NovelEditor.exe'), './cmd/novel-launcher', '-s -w -H=windowsgui');
+  go('windows', 'amd64', join(folder, 'novel-editor-vault.exe'), './cmd/novel-vault');
+  // Package from the installed layout, including the DPAPI companion beside the app.
+  const archive = join(out, 'NovelEditor-Windows-x64.zip');
+  run('tar.exe', ['-a', '-cf', archive, '-C', folder, '.']);
+  console.log(archive);
+} else if (mode === 'updates') {
+  const upload = target => {
+    const { build, stamp } = checkedVersion(target);
+    const dir = join(dist, 'updates', target, build + '-' + stamp);
+    mkdirSync(dir, { recursive: true });
+    return dir;
+  };
+  run(process.execPath, ['scripts/build-sync.mjs', 'windows']);
+  const zip = 'NovelEditor-Windows-x64.zip';
+  cpSync(join(dist, 'windows', release('windows'), zip), join(upload('windows'), zip));
+  const apk = join(dist, 'android', release('android'));
+  run(process.execPath, ['scripts/package-android.mjs', '--name', 'NovelEditor', '--out', apk, '--abi', 'arm64-v8a']);
+  cpSync(join(apk, 'NovelEditor.apk'), join(upload('android'), 'NovelEditor.apk'));
+  await buildWeb(false, upload('web'));
+  console.log(join(dist, 'updates'));
+} else if (mode === 'release') {
+  const out = join(dist, 'sync', release('web')),
+    stage = mkdtempSync(join(tools, 'sync-stage-'));
+  mkdirSync(out, { recursive: true });
+  go('linux', 'amd64', join(stage, 'novel-editor-sync'), '.');
+  await buildWeb(false, join(stage, 'web'));
+  cpSync(join(root, 'server', 'deploy'), join(stage, 'deploy'), { recursive: true });
+  for (const name of ['deploy.sh', '.env.example']) cpSync(join(root, name), join(stage, name));
+  const hashes = files(stage)
+    .sort()
+    .map(
+      (f) =>
+        createHash('sha256').update(readFileSync(f)).digest('hex') +
+        '  ' +
+        relative(stage, f).replaceAll('\\', '/'),
+    );
+  writeFileSync(join(stage, 'SHA256SUMS'), hashes.join('\n') + '\n');
+  const archive = join(out, 'novel-editor-sync-linux-amd64.tar.gz');
+  run('tar', ['-czf', archive, '-C', stage, '.']);
+  writeFileSync(
+    archive + '.sha256',
+    createHash('sha256').update(readFileSync(archive)).digest('hex') +
+      '  novel-editor-sync-linux-amd64.tar.gz\n',
+  );
+  console.log(archive);
+} else throw new Error('Choose local, windows, updates or release');

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { document, plainText } from '../lib/model.ts';
 import type { RichNode } from '../lib/model.ts';
-import { findMatches, replacementSteps } from '../lib/search.ts';
+import { findMatches, replacementSteps, replaceInDocument } from '../lib/search.ts';
 
 test('literal search ignores regex syntax, empty queries and overlapping matches', () => {
   assert.equal(findMatches(document('a.b a+b [x] $1'), 'a.b').length, 1);
@@ -73,4 +73,18 @@ test('empty replacement deletes matched text and newline replacement fails befor
   const matches = findMatches(document('海风海风'), '海风');
   assert.deepEqual(replacementSteps(matches, '').map((step) => step.slice.content), [[], []]);
   assert.throws(() => replacementSteps(matches, '多\n行'), /不支持换行/);
+});
+
+test('unmounted chapter replacement spans marked runs and does not cascade', () => {
+  const doc: RichNode={type:'doc',content:[{type:'paragraph',content:[
+    {type:'text',text:'前海',marks:[{type:'bold'}]}, {type:'text',text:'风海风尾',marks:[{type:'italic'}]},
+  ]},{type:'paragraph',content:[{type:'text',text:'Sea sea SEA 𠮷'}]}]};
+  const original=structuredClone(doc), result=replaceInDocument(doc,{query:'海风',replacement:'海风风',caseSensitive:false});
+  assert.equal(result.count,2); assert.equal(plainText(result.doc),'前海风风海风风尾\nSea sea SEA 𠮷');
+  assert.deepEqual(result.doc.content![0]!.content!.map(n=>n.marks),[[{type:'bold'}],[{type:'bold'}],[{type:'italic'}],[{type:'italic'}]]);
+  assert.deepEqual(doc,original);
+  assert.equal(plainText(replaceInDocument(doc,{query:'海风',replacement:'',caseSensitive:false}).doc),'前尾\nSea sea SEA 𠮷');
+  assert.equal(replaceInDocument(doc,{query:'sea',replacement:'天',caseSensitive:false}).count,3);
+  assert.equal(replaceInDocument(doc,{query:'sea',replacement:'天',caseSensitive:true}).count,1);
+  assert.throws(()=>replaceInDocument(doc,{query:'海风',replacement:'坏\n值',caseSensitive:false}),/不支持换行/);
 });

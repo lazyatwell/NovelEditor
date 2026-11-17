@@ -1,16 +1,48 @@
 {
   "name": "拾墨 · Novel Editor",
   "id": "app.noveleditor.shimo",
-  "version": "0.1.1",
-  "build": 2,
+  "version": "0.2.5",
+  "build": 20,
   "appearance": "light",
-  "web": { "host": "web/host.js" },
+  "theme": {
+    "cssVars": {
+      "light": { "status-complete": "#207345", "status-pending": "#b63c38" },
+      "dark": { "status-complete": "#70cd92", "status-pending": "#ff8983" }
+    }
+  },
+  "web": {
+    "host": "web/host.js"
+  },
   "capabilities": {
+    "statusBar": true,
     "clipboard": true,
-    "host": ["files.save", "files.open"],
+    "openUrl": { "schemes": ["https"] },
+    "network": { "hosts": ["sync.example.com"] },
+    "process": { "execute": ["novel-editor-vault.exe"] },
+    "host": [
+      "files.save",
+      "files.open",
+      "workspace.read",
+      "workspace.write",
+      "workspace.file",
+      "workspace.profile",
+      "account.request",
+      "account.hash",
+      "account.vault",
+      "updates.reload",
+      "editor.keepKeyboard",
+      "editor.cursorTap",
+      "editor.keyboard"
+    ],
     "fs": {
-      "read": ["${dataDir}", "${homeDir}/Documents/NovelEditor"],
-      "write": ["${dataDir}", "${homeDir}/Documents/NovelEditor"]
+      "read": [
+        "${dataDir}",
+        "${homeDir}/Documents/NovelEditor"
+      ],
+      "write": [
+        "${dataDir}",
+        "${homeDir}/Documents/NovelEditor"
+      ]
     }
   }
 }

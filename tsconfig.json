@@ -1,6 +1,6 @@
 {
   "extends": "./.nsh/tsconfig.json",
   "compilerOptions": { "allowImportingTsExtensions": true, "noEmit": true },
-  "include": ["App.tsx", "App.test.tsx", "Android.test.tsx", "Layout.test.tsx", "components/**/*.tsx", "pages/**/*.tsx", "lib/**/*.ts", "store.ts"],
-  "exclude": ["node_modules", ".tools", "tests"]
+  "include": ["App.tsx", "tests/**/*.tsx", "components/**/*.tsx", "pages/**/*.tsx", "lib/**/*.ts", "store.ts"],
+  "exclude": ["node_modules", ".tools"]
 }
