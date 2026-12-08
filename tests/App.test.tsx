@@ -18,15 +18,19 @@ test('creates a book and inserts chapters with sequential numbering', async () =
   expect(data.books).toHaveLength(2); expect(data.books[1].chapters).toHaveLength(3);
   expect(app.texts()).toContain('第3章');
 });
-test('notes and theme survive serialization and restore', async () => {
+test('each bookshelf theme can be selected directly and restored with the manuscript', async () => {
   const app = await open('./TestApp.tsx', { width: 1440, height: 950, platform: 'windows' });
   await app.waitFor('id:chapter-note'); await app.type('id:chapter-note', '这是目录备注');
-  await app.press('id:theme');
-  const storage = app.storage();
-  const again = await open('./TestApp.tsx', { width: 1440, height: 950, platform: 'windows', storage });
-  await again.waitFor('id:resume');
-  expect(again.value('id:chapter-note')).toBe('这是目录备注');
-  expect(JSON.parse(again.storage()[STORAGE_KEY]!).theme).toBe('dark');
+  expect(app.texts()).toContain('东方国风');
+  for (const [value, title] of [['light', '专业效率'], ['dark', '暗色模式'], ['oriental', '东方国风']] as const) {
+    await app.press('id:theme');
+    await app.press(title);
+    expect(JSON.parse(app.storage()[STORAGE_KEY]!).theme).toBe(value);
+    const again = await open('./TestApp.tsx', { width: 1440, height: 950, platform: 'windows', storage: app.storage() });
+    await again.waitFor('id:resume');
+    expect(again.texts()).toContain(title);
+    expect(again.value('id:chapter-note')).toBe('这是目录备注');
+  }
 });
 test('invalid backup is rejected without changing books', async () => {
   const app = await open('./TestApp.tsx', { width: 1440, height: 950, platform: 'windows' });
@@ -85,12 +89,19 @@ test('character lists belong to each book and imported IDs still resolve to the 
   expect(JSON.parse(app.storage()[STORAGE_KEY]!).books[1].characters).toHaveLength(0);
   await app.press('label:打开作品 未命名作品'); await app.press('id:section-characters');
   expect(app.shows(`id:character-${one.id}`)).toBe(true); expect(app.shows(`id:character-${two.id}`)).toBe(true);
-  await app.press('id:import'); await app.type('id:import-content', backup(value)); await app.press('id:confirm-import');
+  await app.press('id:import');
+  const legacyBackup = JSON.parse(backup(value));
+  legacyBackup.workspace.theme = 'creative';
+  await app.type('id:import-content', JSON.stringify(legacyBackup));
+  await app.press('id:confirm-import');
+  await app.waitFor('东方国风');
   const saved = validateWorkspace(JSON.parse(app.storage()[STORAGE_KEY]!));
+  expect(saved.theme).toBe('oriental');
   const imported = saved.books[2]!;
   expect(saved.books).toHaveLength(3); expect(imported.id === value.books[0]!.id).toBe(false);
   expect(imported.characters[1]!.id === two.id).toBe(false);
   expect(saved.position.characterId).toBe(imported.characters[1]!.id);
+  expect(saved.position.anchor).toBe(2);
   expect(saved.position.head).toBe(3);
   await app.press(`id:character-${imported.characters[1]!.id}`); await app.press('id:select-all'); await app.press('id:copy-selection');
   expect(app.clipboard()).toBe('乙的内容');

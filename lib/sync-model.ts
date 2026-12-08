@@ -3,6 +3,7 @@ import type { Book, Chapter, DeletedBookHistory, Position, Snapshot, Workspace }
 import { checksum } from './file-storage.ts';
 import { recentHistory } from './history-retention.ts';
 import { nodeSize } from './search.ts';
+import { defaultTheme } from './themes.ts';
 
 export interface Version {
   rev: number;
@@ -30,6 +31,7 @@ export interface SavedConflict {
 }
 export interface Profile {
   format: 1;
+  fullThemeSync?: boolean;
   workspace: string;
   base: Versions;
   epoch: string;
@@ -57,7 +59,7 @@ export const emptyShelf = (): Workspace => ({
   manuscriptIndentRepair: 1,
   books: [],
   deletedBooks: [],
-  theme: 'light',
+  theme: defaultTheme,
   showComments: true,
   position: emptyPosition(),
 });
@@ -212,7 +214,7 @@ export function hydrate(base: Versions, device: string, localPosition?: Position
       if (key[0] === 'archive') ws.deletedBooks.push(JSON.parse(entry.value) as DeletedBookHistory);
     }
   ws.deletedBooks = recentHistory(ws.deletedBooks);
-  ws.theme = read(base, ['theme'], 'light');
+  ws.theme = read(base, ['theme'], defaultTheme);
   ws.showComments = read(base, ['comments'], true);
   for (const bookId of read<string[]>(base, ['shelf'], [])) {
     const meta = read<{ id: string; title: string; description: string; originUpdated: string } | null>(

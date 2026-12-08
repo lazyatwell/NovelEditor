@@ -1,4 +1,5 @@
-import { signal, computed, setColorScheme } from 'nsh';
+import { signal, computed, setColorScheme, setTheme as setAppTheme, host, platform } from 'nsh';
+import { themeTokens, type Theme } from './lib/themes.ts';
 import { clone, initialWorkspace, createBook, createChapter, createCharacter, characterName, createIdea, createMovedIdea, ideaTitle, insertChapter, now, snapshot, parseBackup, isBlankDocument } from './lib/model.ts';
 import type { Workspace, Book, RichNode, Section, Position, Annotation } from './lib/model.ts';
 import { createAutosave, type SaveState } from './lib/persistence.ts';
@@ -13,6 +14,20 @@ import { createAccountController } from './lib/account-controller.ts';
 
 const data = signal<Workspace>(initialWorkspace());
 const ready = signal(false);
+function applyTheme(theme: Theme) {
+  const colors = themeTokens(theme);
+  const scheme = theme === 'dark' ? 'dark' : 'light';
+  setAppTheme({ cssVars: { theme: colors } });
+  setColorScheme(scheme);
+  if (platform.os === 'web') {
+    void host.call('appearance.apply', { background: colors.background, scheme }).catch(() => {});
+  }
+}
+function displayWorkspace(next: Workspace) {
+  // Native installs the manifest during mount. Apply even the default palette on the first restored workspace.
+  if (!ready() || data().theme !== next.theme) applyTheme(next.theme);
+  data.set(next);
+}
 const loadError = signal('');
 const saveState = signal<SaveState>('saved');
 const saveError = signal('');
@@ -40,7 +55,7 @@ export const account = createAccountController({
   view: () => data(), flush: (): Promise<boolean> => autosave.flush(), editing: () => editorOpen(),
   display(next, switching) {
     const before = activeChapter();
-    data.set(next); setColorScheme(next.theme);
+    displayWorkspace(next);
     if (switching) { dismissEmptyChapter(); resume.set(next.books.length ? clone(next.position) : null); }
     if (switching || before?.id !== activeChapter()?.id || JSON.stringify(before?.doc) !== JSON.stringify(activeChapter()?.doc)) editorGeneration.update(v => v + 1);
   },
@@ -76,12 +91,12 @@ async function loadWorkspace() {
   loadError.set('');
   try {
     if (await account.restore()) { writable = true; ready.set(true); return; }
+    applyTheme(data().theme);
     const loaded = await readGuestWorkspace();
     if (loaded !== null) {
-      data.set(loaded);
+      displayWorkspace(loaded);
       resume.set(loaded.books.length ? clone(loaded.position) : null);
-    } else data.set(normalizeWorkspaceManuscripts(data()));
-    setColorScheme(data().theme);
+    } else displayWorkspace(normalizeWorkspaceManuscripts(data()));
     writable = true;
     ready.set(true);
   } catch (error) {
@@ -94,7 +109,7 @@ function commit(next: Workspace, deferred = false) {
   // Editor documents are already normalized; cursor-only changes need no whole-workspace walk.
   if (!deferred) next = retainWorkspaceHistory(normalizeWorkspaceManuscripts(next));
   account.markChanged();
-  data.set(next);
+  displayWorkspace(next);
   autosave.changed();
   return deferred ? Promise.resolve(false) : autosave.flush();
 }
@@ -295,7 +310,9 @@ export function restoreHistory(snapshotId: string) {
   next.position = { ...next.position, chapterId: book.chapters[0]?.id ?? '', characterId: '', ideaId: '', section: 'writing', anchor: 1, head: 1 };
   commit(next); notify('历史正文已恢复，恢复前的正文已另存。');
 }
-export function setTheme() { const theme = data().theme === 'light' ? 'dark' : 'light'; commit({ ...data(), theme }); setColorScheme(theme); }
+export function setTheme(theme: Theme) {
+  if (data().theme !== theme) void commit({ ...data(), theme });
+}
 export function toggleComments() { commit({ ...data(), showComments: !data().showComments }); }
 export function flushSave() { return autosave.flush(); }
 export async function retrySave() {
@@ -334,6 +351,6 @@ export function importWorkspace(text: string) {
   if (incoming.position.characterId) incoming.position.characterId = replacement(incoming.position.characterId);
   if (incoming.position.ideaId) incoming.position.ideaId = replacement(incoming.position.ideaId);
   commit({ ...incoming, position: incoming.books.length ? incoming.position : data().position,
-    books: [...data().books, ...incoming.books], deletedBooks: [...incoming.deletedBooks, ...data().deletedBooks] }); setColorScheme(incoming.theme);
+    books: [...data().books, ...incoming.books], deletedBooks: [...incoming.deletedBooks, ...data().deletedBooks] });
   notify(`已导入 ${incoming.books.length} 本作品${incoming.deletedBooks.length ? `及 ${incoming.deletedBooks.length} 份已删除作品正文` : ''}，原有数据仍保留。`);
 }

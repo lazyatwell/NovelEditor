@@ -9,7 +9,7 @@ import { checkedVersion } from './client-versions.mjs';
 const root = fileURLToPath(new URL('../', import.meta.url)),
   tools = join(root, '.tools'),
   dist = join(root, 'dist');
-const { version } = JSON.parse(readFileSync(join(root, 'nsh.json'), 'utf8'));
+const { version, build } = JSON.parse(readFileSync(join(root, 'nsh.json'), 'utf8'));
 const release = target => version + '-build' + checkedVersion(target).build;
 const env = {
   ...process.env,
@@ -89,11 +89,20 @@ if (mode === 'local') {
   await buildWeb(false, upload('web'));
   console.log(join(dist, 'updates'));
 } else if (mode === 'release') {
-  const out = join(dist, 'sync', release('web')),
+  const [, , , option, previousArchive] = process.argv;
+  if (option && (option !== '--reuse-web-archive' || !previousArchive))
+    throw new Error('Use release or release --reuse-web-archive <previous service archive>');
+  const out = join(dist, 'sync', previousArchive ? version + '-build' + build : release('web')),
     stage = mkdtempSync(join(tools, 'sync-stage-'));
   mkdirSync(out, { recursive: true });
   go('linux', 'amd64', join(stage, 'novel-editor-sync'), '.');
-  await buildWeb(false, join(stage, 'web'));
+  if (previousArchive) {
+    const archive = resolve(previousArchive);
+    const expected = readFileSync(archive + '.sha256', 'utf8').trim().split(/\s+/)[0];
+    if (createHash('sha256').update(readFileSync(archive)).digest('hex') !== expected)
+      throw new Error('既有服务归档校验失败');
+    run('tar', ['-xzf', archive, '-C', stage, './web']);
+  } else await buildWeb(false, join(stage, 'web'));
   cpSync(join(root, 'server', 'deploy'), join(stage, 'deploy'), { recursive: true });
   for (const name of ['deploy.sh', '.env.example']) cpSync(join(root, name), join(stage, name));
   const hashes = files(stage)

@@ -25,12 +25,16 @@ test('first automatic pull restores the cloud shelf and its device bookmark with
   const nextChapter = createChapter();
   cloud.books[0]!.chapters.push(nextChapter);
   cloud.position.chapterId = nextChapter.id;
-  cloud.theme = 'dark';
+  cloud.theme = 'oriental';
   const first = reconcileFirstPull(emptyShelf(), baseline(cloud), device, 'Windows');
   assert.deepEqual(first.clashes, []);
   assert.equal(first.workspace.books[0]!.id, cloud.books[0]!.id);
   assert.equal(first.workspace.position.chapterId, nextChapter.id);
-  assert.equal(first.workspace.theme, 'dark');
+  assert.equal(first.workspace.theme, 'oriental');
+  const retired = baseline(cloud);
+  retired[objectKey('theme')]!.value = canonical('creative');
+  assert.equal(hydrate(retired, device).theme, 'oriental');
+  assert.equal(emptyShelf().theme, 'oriental');
 });
 test('first pull keeps edits made while offline and detects concurrent changes to the same shelf', () => {
   const local = initialWorkspace();
@@ -43,11 +47,11 @@ test('first pull keeps edits made while offline and detects concurrent changes t
   assert.ok(both.clashes.includes(objectKey('shelf')));
   assert.equal(both.workspace.books[0]!.id, cloud.books[0]!.id);
   const prefs = emptyShelf();
-  prefs.theme = 'dark';
+  prefs.theme = 'light';
   const remote = reconcileFirstPull(prefs, baseline(cloud), device, 'Windows');
   assert.deepEqual(remote.clashes, []);
   assert.equal(remote.workspace.books[0]!.id, cloud.books[0]!.id);
-  assert.equal(remote.workspace.theme, 'dark');
+  assert.equal(remote.workspace.theme, 'light');
 });
 test('a later edit survives the receipt of its own earlier chapter upload', () => {
   const ws = initialWorkspace(),

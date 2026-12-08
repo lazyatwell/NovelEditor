@@ -130,6 +130,14 @@ export function createHost(playerOrId = 'app.noveleditor.shimo') {
   const session = createSessionVault(workspace, appId);
   return {
     async call(name, args) {
+      if (name === 'appearance.apply') {
+        document.documentElement.style.backgroundColor = args.background;
+        document.documentElement.style.colorScheme = args.scheme;
+        const meta = document.querySelector('meta[name="theme-color"]') ?? document.head.appendChild(document.createElement('meta'));
+        meta.name = 'theme-color';
+        meta.content = args.background;
+        return null;
+      }
       if (name === 'updates.reload') { window.location.reload(); return null; }
       if (name === 'account.vault') return session(args);
       if (name === 'workspace.profile') return workspace.profile(args);

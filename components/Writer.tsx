@@ -342,7 +342,7 @@ export function Writer(props: { bookId: string; chapterId: string; section: Sect
     return { point: { x: point.x, y: Math.max(top + 4, Math.min(bottom - 4, point.y)) }, scrolled };
   };
   return <View class="flex-1 min-w-0 min-h-0">
-    <Scroll testID="format-toolbar" horizontal keyboardShouldPersistTaps="always" class="h-12 shrink-0 border-b border-[#e4e8e0] dark:border-[#354139] bg-[#fafbf7] dark:bg-[#202923]">
+    <Scroll testID="format-toolbar" horizontal keyboardShouldPersistTaps="always" class="h-12 shrink-0 border-b border-border bg-card">
     <View class="flex-row items-center gap-1 px-2 py-1">
       <Action label={historySaving() ? '正在保存…' : '存为历史'} id="editor-save-history" disabled={historySaving()} onPress={() => { save(); void saveHistory(); }} />
       <Action label="全选" id="select-all" onPress={selectDocument} />
@@ -355,11 +355,11 @@ export function Writer(props: { bookId: string; chapterId: string; section: Sect
       <Action label="重做" onPress={() => run(redo())} />
       <Action label="正文" onPress={() => run(setBlockType('paragraph'))} />
       <Action label="H2" active={active('heading')} onPress={() => run(setBlockType('heading', { level: 2 }))} />
-      <View class="w-px h-5 bg-[#dfe5dd] mx-1" />
+      <View class="w-px h-5 bg-border mx-1" />
       <Action label="斜体" active={active('italic')} onPress={() => run(toggleMark('italic'))} />
       <Action label="下划线" id="underline" active={active('underline')} onPress={() => run(toggleMark('underline'))} />
       <Action label="删除线" id="strike" active={active('strike')} onPress={() => run(toggleMark('strike'))} />
-      <View class="w-px h-5 bg-[#dfe5dd] mx-1" />
+      <View class="w-px h-5 bg-border mx-1" />
       <Action label="列表" onPress={() => run(command('toggleBulletList'))} />
       <Action label="编号" onPress={() => run(command('toggleOrderedList'))} />
       <Action label="左对齐" id="align-left" active={aligned('left')} onPress={() => run(command('setTextAlign', 'left'))} />
@@ -368,19 +368,19 @@ export function Writer(props: { bookId: string; chapterId: string; section: Sect
     </View></Scroll>
     <If when={searchOpen()}><SearchReplace editor={editor} onChange={save} onClose={() => searchOpen.set(false)} scope={section === 'writing' ? '当前章节正文' : `当前${sections.find((s) => s.id === section)!.label}`}
       onReplaceOthers={section === 'writing' && book().chapters.length > 1 ? (request) => { save(); return replaceOtherChapters(bookId, chapterId, request); } : undefined} /></If>
-    <View class="flex-1 min-h-0 p-2 md:p-8 bg-[#f1f3ed] dark:bg-[#171f1a]">
-      <View class="flex-1 min-h-0 w-full max-w-[880px] self-center bg-white dark:bg-[#222b25] rounded-xl border border-[#e7ebe3] dark:border-[#354139] overflow-hidden">
+    <View class="flex-1 min-h-0 p-2 md:p-8 bg-background">
+      <View class="flex-1 min-h-0 w-full max-w-[880px] self-center bg-card rounded-xl border border-border overflow-hidden">
         <If when={windowSize().width >= 820}><View class="px-6 pt-5 pb-3 md:px-12">
-          <Text class="text-xs text-[#8f9b91] tracking-widest">{section === 'writing' ? 'MANUSCRIPT / 正文' : 'STORY NOTES / 创作笔记'}</Text>
-          <Text testID="manuscript-title" class="text-2xl font-semibold text-[#293a30] dark:text-[#e0e9e1] mt-3">{section === 'writing' ? (chapter() ? chapterLabel(book(), chapter()) : '') : section === 'characters' ? character().name : section === 'ideas' ? idea().title : sections.find((s) => s.id === section)!.label}</Text>
-          <Text class="text-xs text-[#a0a99f] mt-3">{section === 'writing' ? '章节标题随目录自动更新 · 在下方开始写作' : sections.find((s) => s.id === section)!.hint}</Text>
+          <Text class="text-xs text-muted-foreground tracking-widest">{section === 'writing' ? 'MANUSCRIPT / 正文' : 'STORY NOTES / 创作笔记'}</Text>
+          <Text testID="manuscript-title" class="text-2xl font-semibold text-foreground mt-3">{section === 'writing' ? (chapter() ? chapterLabel(book(), chapter()) : '') : section === 'characters' ? character().name : section === 'ideas' ? idea().title : sections.find((s) => s.id === section)!.label}</Text>
+          <Text class="text-xs text-muted-foreground mt-3">{section === 'writing' ? '章节标题随目录自动更新 · 在下方开始写作' : sections.find((s) => s.id === section)!.hint}</Text>
         </View></If>
         <Scroll ref={viewport} testID="manuscript-scroll" class="flex-1 min-h-0" keyboardShouldPersistTaps="always" keyboardDismissMode="none" scrollable={!selecting()}
           onLayout={({ bounds }) => { viewportHeight = bounds.size.height; viewportBox = undefined; revealCursor(); }} onScroll={({ offset }) => { scrollY = offset.y; commentPopup.set(null); }}>
         <TouchSelection editor={editor} height={manuscriptHeight()} onSelectionDrag={selectionDrag} onDragPoint={scrollSelection} onTapStart={prepareComment} onTap={showComment}><RichEditor testID="manuscript" editor={editor} style={{ height: manuscriptHeight() }} placeholder="在这里开始写作…" onLayout={revealCursor}
           bubbleMenuPlacement={platform.os === 'android' ? 'bottom' : 'top'} bubbleMenuOffset={platform.os === 'android' ? 48 : 8}
           bubbleMenu={section === 'writing' && !selecting() && hasSelection() ? <View testID="writing-selection-menu" role="toolbar" accessibilityLabel="正文选区操作"
-            class="flex-row flex-wrap items-center rounded-lg border border-[#dfe5dd] dark:border-[#415044] bg-white dark:bg-[#222b25] p-1" style={{ maxWidth: Math.max(200, windowSize().width - 24) }}>
+            class="flex-row flex-wrap items-center rounded-lg border border-border bg-card p-1" style={{ maxWidth: Math.max(200, windowSize().width - 24) }}>
             <Action label="复制" id="selection-copy" onPress={() => { void copy(); }} />
             <Action label="剪切" id="selection-cut" onPress={() => { void cut(); }} />
             <Action label="粘贴" id="selection-paste" onPress={() => { void paste(); }} />
@@ -390,23 +390,23 @@ export function Writer(props: { bookId: string; chapterId: string; section: Sect
             <If when={canMoveChapter('next')}><Action label="移动到下一章" id="selection-move-next" onPress={() => moveChapter('next')} /></If>
           </View> : undefined}
           styles={{ marks: { 'underline[novelStrike=true]': { textDecorationLine: 'underline line-through' } } }}
-          classes={{ content: 'px-4 pt-3 pb-12 md:px-12 text-base text-[#35443a] dark:text-[#d6e1d8]',
-            nodes: { paragraph: 'mb-4 leading-8', heading: 'text-xl font-semibold mt-4 mb-4', bulletList: 'pl-6', orderedList: 'pl-6', blockquote: 'pl-4 text-[#708576]',
+          classes={{ content: 'px-4 pt-3 pb-12 md:px-12 text-base text-foreground', placeholder: 'text-muted-foreground',
+            nodes: { paragraph: 'mb-4 leading-8', heading: 'text-xl font-semibold mt-4 mb-4', bulletList: 'pl-6', orderedList: 'pl-6', blockquote: 'pl-4 text-muted-foreground',
               'paragraph[textAlign=left]': 'text-left', 'heading[textAlign=left]': 'text-left',
               'paragraph[textAlign=center]': 'text-center', 'heading[textAlign=center]': 'text-center',
               'paragraph[textAlign=right]': 'text-right', 'heading[textAlign=right]': 'text-right',
               'paragraph[textAlign=justify]': 'text-justify', 'heading[textAlign=justify]': 'text-justify' },
-            marks: { bold: 'font-bold', italic: 'italic', underline: 'underline', strike: 'line-through', annotation: workspace().showComments ? 'bg-[#fff0bd] dark:bg-[#665930]' : '' },
-            caret: 'bg-[#375d4c]', selection: 'bg-[#a8cfb5]' }} /></TouchSelection></Scroll>
+            marks: { bold: 'font-bold', italic: 'italic', underline: 'underline', strike: 'line-through', annotation: workspace().showComments ? 'bg-accent' : '' },
+            caret: 'bg-ring', selection: 'bg-ring/25' }} /></TouchSelection></Scroll>
       </View>
     </View>
     <If when={shownComment()}><Overlay anchor={commentPopup()!.point} placement={commentSide()} offset={12} margin={16}
       onPressOutside={closeComment} onCancel={closeComment}>
-      <View testID="annotation-popup" role="dialog" accessibilityLabel="正文批注" class="rounded-xl border border-[#d9c88f] bg-[#fff9e8] dark:bg-[#393827] p-4 gap-2"
+      <View testID="annotation-popup" role="dialog" accessibilityLabel="正文批注" class="rounded-xl border border-highlight bg-accent p-4 gap-2"
         style={{ width: commentWidth(), maxHeight: Math.max(96, Math.min(windowSize().height * 0.5, windowSize().height - keyboardFrame().height - 32)) }}>
-        <View class="flex-row shrink-0 items-center justify-between"><Text class="text-xs font-semibold text-[#8b773c] dark:text-[#d8c68c]">正文批注</Text><Action id="close-annotation" label="关闭批注" onPress={closeComment} /></View>
-        <Scroll testID="annotation-popup-scroll" class="shrink min-h-0" keyboardShouldPersistTaps="always"><View class="gap-2"><Text class="text-xs text-[#978654] dark:text-[#cabb8b]">{shownComment()?.quote}</Text>
-          <Text testID="annotation-popup-text" class="text-sm leading-6 text-[#665630] dark:text-[#eee0b5]">{shownComment()?.text}</Text></View></Scroll>
+        <View class="flex-row shrink-0 items-center justify-between"><Text class="text-xs font-semibold text-accent-foreground">正文批注</Text><Action id="close-annotation" label="关闭批注" onPress={closeComment} /></View>
+        <Scroll testID="annotation-popup-scroll" class="shrink min-h-0" keyboardShouldPersistTaps="always"><View class="gap-2"><Text class="text-xs text-accent-foreground">{shownComment()?.quote}</Text>
+          <Text testID="annotation-popup-text" class="text-sm leading-6 text-accent-foreground">{shownComment()?.text}</Text></View></Scroll>
       </View>
     </Overlay></If>
   </View>;

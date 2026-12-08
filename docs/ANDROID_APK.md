@@ -2,9 +2,21 @@
 
 本指南对应本仓库的 **NSH v0.5.1、Node.js 24.22.3、Windows PowerShell**。目标是生成可安装的 APK；不包含 Google Play 的 AAB / 上架流程。命令均在项目根目录执行。
 
+## 2026-12-08 三端发布重建包
+
+20:24（UTC+8）发布的 Android arm64 APK 为 **0.2.5 / build 21**。Android 源码指纹与首发一致，书架继续显示 `v21 · 261208_2002`。此次重新打包并沿用原签名证书。服务器版本接口返回 build 21，已安装同号版本的设备不会出现新版提示。[当前 APK](../dist/android/0.2.5-build21/NovelEditor.apk) · [三端发布记录](curr_update.md#三端发布与服务器历史版本清理)
+
+重建包共 49,312,423 字节，SHA-256 为 `231ec3d3ee06aefc38e366925a96bbaa098e5c788ef0268dbc70001442ef3a61`，与服务器文件一致。已核对应用标识 `app.noveleditor.shimo`、arm64-v8a、v2/v3 签名和 16 KB 对齐。本轮按要求跳过公网下载和断点续传，真机覆盖安装待验。[构建清单](../test-results/updates/deploy-20261208-web23-win22-android21/local.json)
+
+## 2026-12-08 三主题正式版
+
+20:10（UTC+8）首次发布 **0.2.5 / build 21**，书架显示 `v21 · 261208_2002`。默认与菜单首项均为东方国风，其余两项为专业效率、暗色模式。旧米色工作区和备份转为国风。[20:10 首发 APK 归档](../dist/android/0.2.5-build21/20261208-2010/NovelEditor.apk) · [发布记录](../test-results/updates/deploy-20261208-android-b21/verified.json)
+
+公网完整下载的 APK 共 49,312,423 字节，SHA-256 与本地签名包均为 `89ae47df338196bd07741b441312f975792aed4c4d0c4782770d86e2c82b83af`。应用标识为 `app.noveleditor.shimo`，v2/v3 签名和 16 KB 对齐通过，签名证书与线上 build 18 一致。已验证公网分段下载和 Android 无界面交互，真机覆盖安装和实际显示待验。
+
 ## 2026-12-08 调试手机版本
 
-0.2.5 / build 20 包含章节底部的保存与同步状态，以及圆角屏、键盘留白。18:34（UTC+8）已在 OPPO PLS120 保留数据覆盖安装，书架显示 `v20 · 261208_1834`。本轮仅更新调试机，服务器正式版本为下节记录的 build 18。[本地调试 APK](../dist/android/0.2.5-build20-debug/NovelEditor.apk) · [实机底栏与键盘](curr_update.md#章节底栏与手机圆角)
+0.2.5 / build 20 包含章节底部的保存与同步状态，以及圆角屏、键盘留白。18:34（UTC+8）已在 OPPO PLS120 保留数据覆盖安装，书架显示 `v20 · 261208_1834`。这次仅更新调试机，当时的服务器正式版本为 build 18。[本地调试 APK](../dist/android/0.2.5-build20-debug/NovelEditor.apk) · [实机底栏与键盘](curr_update.md#章节底栏与手机圆角)
 
 成品使用 `app.noveleditor.shimo` 和 arm64-v8a，v2/v3 签名与 16 KB 对齐通过，证书与 build 18 一致。手机安装的 APK 与本地成品的 SHA-256 均为 `fc73a7cd7a53d7c4ce4cbce34f4480230a8b8fe5fad7f0e4c02605206bd29cd3`。[安装核对](../test-results/android/editor-footer-20261208/install-build20.json)
 
@@ -15,7 +27,7 @@ node scripts/package-android.mjs --name NovelEditor --out dist/android/0.2.5-bui
 
 ## 2026-12-08 账号与同步
 
-当前正式包为 0.2.5 / build 18，书架显示 `v18 · 261208_1808`。18:11（UTC+8）在 OPPO PLS120（Android 16）从 build 17 同签名覆盖安装，应用 UID、数据目录 inode 和首次安装时间一致。已验账号页标题位于状态栏下方，手动「同步云端」按钮可见，点击返回可到主页。手机 APK 的 SHA-256 为 `ead3009d2a383b229bcc46977232d8b62ae333ce8757e621e043a3320cd54e70`，与公网版本相同。[build 18 APK](../dist/android/0.2.5-build18/NovelEditor.apk) · [实机及登录验收](curr_update.md#移动账号页与登录后同步)
+0.2.5 / build 18 发布时，书架显示 `v18 · 261208_1808`。18:11（UTC+8）在 OPPO PLS120（Android 16）从 build 17 同签名覆盖安装，应用 UID、数据目录 inode 和首次安装时间一致。已验账号页标题位于状态栏下方，手动「同步云端」按钮可见，点击返回可到主页。手机 APK 的 SHA-256 为 `ead3009d2a383b229bcc46977232d8b62ae333ce8757e621e043a3320cd54e70`，与该版公网包相同。[build 18 APK](../dist/android/0.2.5-build18/NovelEditor.apk) · [实机及登录验收](curr_update.md#移动账号页与登录后同步)
 
 0.2.5 / build 17 的书架显示 `v17 · 261208_1656`。打开后延迟 3 秒检查 Android 更新，点击「发现新版本」会通过系统浏览器下载 APK。`npm.cmd run package:updates` 生成 arm64-v8a APK 和手工上传用的版本目录，沿用本项目的应用 ID 和本机签名配置。安装时由 Android 系统确认。[本轮 APK](../dist/android/0.2.5-build17/NovelEditor.apk) · [发布目录和操作](dev.md#客户端版本与手动发布)
 

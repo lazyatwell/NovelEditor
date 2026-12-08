@@ -17,8 +17,8 @@ export function SwipeEntry(props: {
   effect(() => { offset.set(props.opened ? -80 : 0); });
   return <View testID={`swipe-${props.id}`} class="relative overflow-hidden rounded-xl">
     <If when={props.opened}><Button testID={`delete-${props.id}`} accessibilityLabel={`删除${props.label}`}
-      onPress={props.onDelete} class="absolute right-0 top-0 bottom-0 w-20 bg-[#b64b40] items-center justify-center">
-      <Text class="text-sm font-semibold text-white">删除</Text>
+      onPress={props.onDelete} class="absolute right-0 top-0 bottom-0 w-20 bg-destructive items-center justify-center">
+      <Text class="text-sm font-semibold text-destructive-foreground">删除</Text>
     </Button></If>
     <View panActivation={{ activeOffsetX: 12, failOffsetY: 10 }}
       onTouchStartCapture={(event) => { moved = false; initialOffset = props.opened ? -80 : 0; start = { x: event.pageX, y: event.pageY }; }}
@@ -36,7 +36,7 @@ export function SwipeEntry(props: {
       }}>
       <Button testID={props.id} accessibilityLabel={`打开${props.label}`}
         onPress={() => { if (swiping || moved) return; if (props.opened) props.onClose(); else props.onOpen(); }}
-        class={`overflow-hidden rounded-xl ${props.compact ? 'p-3' : 'border border-[#dfe5dd] dark:border-[#3c4941] p-4'} ${props.selected ? 'bg-[#e1e9dc] dark:bg-[#334735]' : props.compact ? 'bg-[#f2f5ed] dark:bg-[#1c2820]' : 'bg-white dark:bg-[#222b25]'}`}>
+        class={`overflow-hidden rounded-xl ${props.compact ? 'p-3' : 'border border-border p-4'} ${props.selected ? 'bg-secondary' : props.compact ? 'bg-sidebar' : 'bg-card'}`}>
         <View style={{ transform: [{ translateX: translate.mul(-1) }], paddingRight: props.opened ? 80 : 0 }}>{props.children}</View>
       </Button>
     </View>

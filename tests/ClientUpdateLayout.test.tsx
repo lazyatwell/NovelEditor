@@ -10,5 +10,8 @@ test('Windows renders the bookshelf version and actionable badge in both themes'
   expect(app.texts()).toContain(`v${build} · ${stamp}`);
   await app.screenshot('test-results/updates/windows-light.png');
   await app.press('id:theme');
+  await app.waitFor('暗色模式');
+  await app.press('暗色模式');
+  await app.waitFor('当前', { state: 'gone' });
   await app.screenshot('test-results/updates/windows-dark.png');
 });

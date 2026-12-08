@@ -33,15 +33,23 @@ test('snapshots are independent full manuscript copies', () => {
   assert.equal(plainText(saved.chapters[0]!.doc), '初稿'); assert.equal(saved.chapters[0]!.note, '备注');
 });
 test('backup round trip keeps books, formatting, annotations, history and preferences', () => {
-  const value = initialWorkspace(); value.books.push(createBook('第二本')); value.theme = 'dark';
+  const value = initialWorkspace(); value.books.push(createBook('第二本'));
   const c = value.books[0]!.chapters[0]!; c.doc = document('文字');
   c.doc.content![0]!.content![0]!.marks = [{ type: 'bold' }, { type: 'annotation', attrs: { id: 'comment' } }];
   c.comments.push({ id: 'comment', quote: '文字', text: '修改建议', createdAt: new Date().toISOString() });
   value.books[0]!.snapshots.push(snapshot(value.books[0]!, '初稿'));
-  assert.deepEqual(parseBackup(backup(value)), value);
+  assert.equal(value.theme, 'oriental');
+  for (const theme of ['oriental', 'light', 'dark'] as const) {
+    value.theme = theme;
+    assert.deepEqual(parseBackup(backup(value)), value);
+  }
+  const retired = JSON.parse(backup(value));
+  retired.workspace.theme = 'creative';
+  assert.deepEqual(parseBackup(JSON.stringify(retired)), { ...value, theme: 'oriental' });
 });
 test('rejects unknown versions, broken positions, duplicate IDs and malformed rich documents', () => {
   const mutations = [
+    (v: any) => { v.theme = 'unknown'; },
     (v: any) => { v.version = 99; },
     (v: any) => { v.position.chapterId = 'missing'; },
     (v: any) => { v.books.push(v.books[0]); },

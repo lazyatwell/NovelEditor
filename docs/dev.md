@@ -17,26 +17,28 @@ npm.cmd run release:sync
 
 只更新调试手机时，先运行 `node scripts/client-versions.mjs --target android` 单独为 Android 定版，再运行 Android 打包命令。将生成的 APK 通过 `adb install -r` 安装到调试机即完成交付。定版参数也接受 `web` 和 `windows`。[调试手机打包记录](ANDROID_APK.md#2026-12-08-调试手机版本)
 
-只更新调试手机时，先运行 `node scripts/client-versions.mjs --target android` 单独为 Android 定版，再运行 Android 打包命令。将生成的 APK 通过 `adb install -r` 安装到调试机即完成交付。定版参数也接受 `web` 和 `windows`。[调试手机打包记录](ANDROID_APK.md#2026-12-08-调试手机版本)
-
 安装支持更新的服务后，通过 SFTP 打开服务账号的 `~/.local/share/novel-editor-sync/updates/`。本地 `dist/updates/` 与该目录层级相同。以下为本轮版本。
 
 ```text
-web/18-261208_1808/index.html       同目录含 app/、host.js、nsh.json、release.json
-windows/18-261208_1808/NovelEditor-Windows-x64.zip
-android/18-261208_1808/NovelEditor.apk
+web/23-261208_2015/index.html       同目录含 app/、host.js、nsh.json、release.json
+windows/22-261208_2015/NovelEditor-Windows-x64.zip
+android/21-261208_2002/NovelEditor.apk
 ```
 
-1. 选择要发布的平台，在服务器对应平台目录中将本地版本目录上传为 `.incoming-18-261208_1808`。Web 上传该版本的整个站点目录。
-2. 上传结束后，在同一目录将其改名为 `18-261208_1808`。已发布的目录保持原样。服务在下一次请求时发现新包，支持分别发布各端。更新目录独立于服务安装目录，升级服务时保留。
+1. 选择要发布的平台，在服务器对应平台目录中将本地新版本目录上传为 `.incoming-<构建号>-<时间戳>`。Web 上传该版本的整个站点目录。
+2. 上传结束后，在同一目录将其改名为该端的 `<构建号>-<时间戳>`。服务在下一次请求时发现新包，支持分别发布各端。更新目录独立于服务安装目录，升级服务时保留。
 3. 请求 `GET /v1/updates/web`、`/v1/updates/windows` 或 `/v1/updates/android` 核对结果。接口返回本端最新的 `build`、`stamp`，无发布包返回 `null`。首页与 Web 发现接口共同选用上传站点和服务自带站点中构建号最高的一版。ZIP 和 APK 支持续传。
 
-build 14 用户首次升级时，Web 直接刷新首页，Windows 和 Android 可在服务域名下打开对应的下载路径。已安装 build 17 的用户可通过书架「发现新版本」获取 build 18。[本次生产发布](curr_update.md#移动账号页与登录后同步)
+只发 Android 且需要部署服务端时，先以 `--target android` 定版并单独打包 Android，将 APK 放入对应的 Android 版本目录。构建服务时用 `node scripts/build-sync.mjs release --reuse-web-archive <当前服务对应的旧归档>` 复用现有网页。旧归档旁需有同名 `.sha256`。部署前核对新旧服务清单内的全部 `web/` 文件摘要。服务通过健康检查后，再将 Android 暂存目录改名发布，核对三个更新接口、首页摘要和公网 APK 摘要。[Android 单端发布记录](curr_update.md#三套主题与-android-单端发布)
+
+Web 用户刷新首页即可打开当前站点。Windows 和 Android 用户可在服务域名下打开以下路径，支持版本检查的旧客户端也可通过书架「发现新版本」获取本端更新。已安装 Android build 21 的设备沿用同一构建号。
 
 ```text
-/v1/updates/windows/18-261208_1808/NovelEditor-Windows-x64.zip
-/v1/updates/android/18-261208_1808/NovelEditor.apk
+/v1/updates/windows/22-261208_2015/NovelEditor-Windows-x64.zip
+/v1/updates/android/21-261208_2002/NovelEditor.apk
 ```
+
+本轮同号重发 Android 时，核对了原包摘要、新包签名和上传件摘要，再在同一文件系统原子替换 APK。公网健康及版本接口通过后，在部署锁内删除了 `updates/<平台>/` 中的旧版本及 `releases/` 中已停用的服务版本。`current` 指向运行版本，`data/` 和 `backups/` 保存业务数据库及备份。[发布与清理记录](curr_update.md#三端发布与服务器历史版本清理)
 
 本机运行 Go 服务时用 `-web` 指定站点，用 `-updates` 指定上传目录，后者默认是工作目录下的 `updates/`。单独的 `dev:web` 源码预览没有发布包。可运行 `node scripts/nsh.mjs test tests/ClientUpdates.test.tsx` 验证启动和点击路径。实际 Web 升级验证先运行 `npm.cmd run build:sync` 和 `npm.cmd run package:updates`，设置下文的 Playwright 环境后运行 `node tests/test-client-updates.mjs`。
 
@@ -50,7 +52,7 @@ build 14 用户首次升级时，Web 直接刷新首页，Windows 和 Android �
 
 ## 账号与同步服务开发环境
 
-0.2.5 / build 18 本地产物可直接下载。[Windows x64 便携包](../dist/windows/0.2.5-build18/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build18/NovelEditor.apk) · [Linux amd64 服务与 Web](../dist/sync/0.2.5-build18/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build18/novel-editor-sync-linux-amd64.tar.gz.sha256)
+当前线上版本为 0.2.5。Linux 服务归档自带 Web build 23，Windows x64 为 build 22，Android arm64 为 build 21。[Web 站点目录](../dist/updates/web/23-261208_2015/) · [Windows x64 便携包](../dist/windows/0.2.5-build22/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build21/NovelEditor.apk) · [Linux amd64 服务](../dist/sync/0.2.5-build23/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build23/novel-editor-sync-linux-amd64.tar.gz.sha256)
 
 Windows 使用 Go、Node 24 和 NSH。先在项目根目录复制 `.env.example` 为 `.env`，设置实际域名及端口。原生构建读取这份配置，Web 连接本页的来源。模板可供公开构建，真实配置受 Git 忽略。`SYNC_ORIGIN_IP` 和 `DEPLOY_SSH_TARGET` 是可选的本地诊断、传包信息。Linux 发布包只携带模板。分发原生包前应核对其中配置的目标地址。
 
@@ -202,7 +204,8 @@ Android 0.1.3 起必须使用 「npm.cmd run package:android」（[定制打包�
 | `npm.cmd run test:android:ui` | Android 平台无界面交互测试 |
 | `npm.cmd run test:android` | 已连接 Android 设备上的专用用例，会安装测试宿主 |
 | `npm.cmd run test:windows` | Windows 原生 UI 测试 |
-| `npm.cmd run test:layout` | 自动创建 `test-results/`，运行原生窄屏/缩小视口/长正文截图测试 |
+| `npm.cmd run test:layout` | 运行 Windows 原生三套主题、编辑器窄屏、缩小视口与长正文截图测试，自动创建 `test-results/themes/` |
+| `node tests/test-themes-web.mjs` | 先运行 `npm.cmd run dev:web`。用 Playwright 检查实际配色、刷新恢复、键盘与触控，截图写入 `test-results/themes/`。可在脚本名后传本地站点地址。 |
 | `npm.cmd run package:windows` | 打包 Windows 程序 |
 | `npm.cmd run package:android` | 打包 Android APK；自动使用已安装的项目本地 JDK/SDK，显式环境变量优先 |
 | `npm.cmd run package:web` | NSH CLI 正式 Web 打包链路 |

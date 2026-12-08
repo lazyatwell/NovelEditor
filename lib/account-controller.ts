@@ -297,6 +297,8 @@ export function createAccountController(hooks: Hooks) {
       }
     check(a);
     let cloud;
+    // A two-theme client may have cached the light projection of an Oriental preference.
+    const refreshTheme = !prev.fullThemeSync && !!prev.epoch;
     try {
       cloud = await pullVersions(
         api,
@@ -304,6 +306,7 @@ export function createAccountController(hooks: Hooks) {
         reset ? '' : prev.epoch,
         reset ? 0 : prev.cursor,
         contentHash,
+        refreshTheme,
       );
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 410) throw e;
@@ -311,7 +314,7 @@ export function createAccountController(hooks: Hooks) {
       cloud = await pullVersions(api, {}, '', 0, contentHash);
     }
     check(a);
-    if (!flight && !reset && cloud.cursor === prev.cursor && cloud.epoch === prev.epoch) {
+    if (!flight && !reset && !refreshTheme && cloud.cursor === prev.cursor && cloud.epoch === prev.epoch) {
       return false;
     }
     const incoming = cloud;
@@ -342,6 +345,7 @@ export function createAccountController(hooks: Hooks) {
         const next = {
           ...a.state,
           ...incoming,
+          fullThemeSync: true,
           flight: null,
           conflicts: list,
           workspace: nextDraft,

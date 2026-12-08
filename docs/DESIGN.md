@@ -1,5 +1,27 @@
 # 书架、账号与编辑界面
 
+## 主题选择
+
+书架顶栏保留一个「主题」入口，依次列出东方国风、专业效率、暗色模式。新工作区默认东方国风。菜单显示各项名称和主色，已选项另标「当前」。窄屏使用短标签，为账号名和导出操作留出空间。[默认国风书架](../test-results/themes/windows-default-oriental.png) · [三项菜单](../test-results/themes/web-three-picker-360.png)
+
+| 状态变化 | 呈现与交互 |
+| --- | --- |
+| 打开或取消选择 | 桌面在入口下展开列表，触屏使用 NSH 的选择面板。可用键盘移动、确认或取消。取消后保留原主题。 |
+| 选择主题 | 当前页面原位换色并收起列表。书架、编辑器与账号页共用背景、正文、主色、辅助色和反馈色。 |
+| 恢复之前的工作区或切换账号 | 读取工作区的主题后更新界面。保存和同步继续用红绿圆点及文字区分。 |
+
+2026-12-08 在 Windows 原生渲染和 Edge 中检查了最初四套配色的卡片边界、按钮圆角、字号、层级和对齐。360 像素宽时可完整显示访客账号、主题和导出。四套配色各核算了 12 组文字与底色，最低对比度为 4.84∶1。Edge 在减弱动态效果下验证了键盘选择、取消和焦点环，另用触控模拟验证底部面板。Android 真机及系统读屏播报待验。[专业效率](../test-results/themes/windows-light.png) · [改版前的创意现代](../test-results/themes/windows-creative.png) · [东方国风](../test-results/themes/windows-oriental.png) · [暗色模式](../test-results/themes/windows-dark.png) · [窄屏选择器](../test-results/themes/web-picker-360.png) · [触控面板](../test-results/themes/web-touch-picker.png)
+
+### 简约米色
+
+此配色已于同日从主题列表移除，以下是调整过程的本地渲染记录。页面、侧栏与主按钮使用米色 `#F9F5EE`。主按钮的纯黑文字与底色对比度为 19.32∶1。当前作品、分区和章节使用纯黑底配纯白字，对比度为 21∶1。[当时的 Windows 书架](../test-results/themes/windows-beige.png) · [当时的 Edge 书架](../test-results/themes/web-beige.png)
+
+编辑区采用白色纸面、黑色插入光标和半透明黑色选区。批注、普通搜索匹配与当前匹配使用不同深浅的米灰色，保存与同步继续使用带文字的红绿状态点。[编辑器选区](../test-results/themes/web-beige-editor.png)
+
+### 简约黑白
+
+改为「简约米色」前，「编辑正文」和「导出」使用炭灰 `#323232` 底与雾白 `#F7F7F7` 文字，对比度为 11.97∶1。当前作品、分区和章节使用银灰 `#D6D6D6` 底色，选中章节的深灰 `#303030` 标题与底色对比度为 9.08∶1。正文用 `#242424`，页面用 `#F3F3F3`，卡片用 `#FAFAFA`。底栏沿用红绿圆点和对应的保存、同步文字。[当时的 Windows 书架](../test-results/themes/windows-monochrome.png) · [当时的 Edge 书架](../test-results/themes/web-monochrome.png)
+
 ## 编辑器底栏
 
 | 状态变化 | 呈现与交互 |

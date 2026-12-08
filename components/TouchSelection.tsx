@@ -252,7 +252,7 @@ export function TouchSelection(props: { editor: ReturnType<typeof createRichEdit
         onResponderGrant={(event) => { beginDrag(event, edge()); return true; }}
         onResponderMove={move}
         onResponderRelease={endDrag} onResponderTerminate={cancel}>
-        <View class="w-1 h-2 bg-[#375d4c]" /><View class="w-5 h-5 rounded-full bg-[#375d4c] border-2 border-white" />
+        <View class="w-1 h-2 bg-ring" /><View class="w-5 h-5 rounded-full bg-ring border-2 border-card" />
       </View></If>
     }</Each>
   </View>;

@@ -1,5 +1,6 @@
+import { defaultTheme, isTheme, type Theme } from './themes.ts';
+export type { Theme } from './themes.ts';
 export type Section = 'writing' | 'outline' | 'characters' | 'ideas';
-export type Theme = 'light' | 'dark';
 export interface Mark { type: string; attrs?: Record<string, unknown> }
 export interface RichNode {
   type: string;
@@ -123,7 +124,7 @@ export function createBook(title: string): Book {
 }
 export function initialWorkspace(): Workspace {
   const book = createBook('未命名作品');
-  return { version: 4, manuscriptIndentRepair: 1, books: [book], deletedBooks: [], theme: 'light', showComments: true,
+  return { version: 4, manuscriptIndentRepair: 1, books: [book], deletedBooks: [], theme: defaultTheme, showComments: true,
     position: { bookId: book.id, section: 'writing', chapterId: book.chapters[0]!.id, characterId: '', ideaId: '', anchor: 1, head: 1 } };
 }
 export function insertChapter(book: Book, relativeId: string, where: 'before' | 'after'): Chapter {
@@ -218,7 +219,8 @@ export function validateWorkspace(value: unknown): Workspace {
     date(history.createdAt); validateChapters(history.chapters);
   }
   unique(value.deletedBooks.map((history: DeletedBookHistory) => history.id));
-  requireThat(value.theme === 'light' || value.theme === 'dark', '主题');
+  if (value.theme === 'creative') value.theme = defaultTheme;
+  requireThat(isTheme(value.theme), '主题');
   requireThat(typeof value.showComments === 'boolean', '批注显示设置');
   for (const book of value.books) {
     requireThat(record(book), '书籍'); string(book.id, '书籍标识'); string(book.title, '书名'); string(book.description, '简介'); date(book.updatedAt);

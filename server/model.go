@@ -150,7 +150,8 @@ func validateObject(p keyParts, raw []byte, historyTime *int64) error {
 	case "shelf":
 		ok = ids(v, 500)
 	case "theme":
-		ok = allowed(str(v), "light", "dark")
+		// An offline four-theme client may still have an unacknowledged creative preference.
+		ok = allowed(str(v), "light", "creative", "oriental", "dark")
 	case "comments":
 		_, ok = v.(bool)
 	case "book":

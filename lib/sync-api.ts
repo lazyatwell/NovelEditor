@@ -75,6 +75,7 @@ export async function pullVersions(
   epoch: string,
   cursor: number,
   hash: HashText = shaText,
+  refreshTheme = false,
 ) {
   const fresh: Versions = epoch ? { ...old } : {};
   const cache = new Map<string, string>();
@@ -83,7 +84,8 @@ export async function pullVersions(
     high = cursor,
     generation = epoch;
   do {
-    const params = [epoch ? 'after=' + high : 'key=' + encodeURIComponent(nextKey)];
+    const params = [epoch ? 'after=' + high : 'key=' + encodeURIComponent(nextKey), 'themes=3'];
+    if (refreshTheme && epoch && through === undefined) params.push('refreshTheme=1');
     if (generation) params.push('epoch=' + encodeURIComponent(generation));
     if (through !== undefined) params.push('through=' + through);
     const page: Page = JSON.parse(

@@ -2,11 +2,18 @@
   "name": "拾墨 · Novel Editor",
   "id": "app.noveleditor.shimo",
   "version": "0.2.5",
-  "build": 20,
+  "build": 23,
   "appearance": "light",
   "theme": {
     "cssVars": {
-      "light": { "status-complete": "#207345", "status-pending": "#b63c38" },
+      "theme": {
+        "highlight": "var(--accent)", "destructive-foreground": "var(--primary-foreground)",
+        "warning": "var(--accent)", "warning-foreground": "var(--accent-foreground)", "scrim": "#0F172A"
+      },
+      "light": {
+        "background": "#F7F4EC", "foreground": "#292E28", "primary": "#2E6F4A", "muted-foreground": "#5F6258",
+        "status-complete": "#207345", "status-pending": "#b63c38"
+      },
       "dark": { "status-complete": "#70cd92", "status-pending": "#ff8983" }
     }
   },
@@ -20,6 +27,7 @@
     "network": { "hosts": ["sync.example.com"] },
     "process": { "execute": ["novel-editor-vault.exe"] },
     "host": [
+      "appearance.apply",
       "files.save",
       "files.open",
       "workspace.read",

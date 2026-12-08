@@ -1,6 +1,24 @@
 import { test, expect, open } from 'nsh/test';
 import { STORAGE_KEY, initialWorkspace, document, plainText } from '../lib/model.ts';
 
+test('the phone theme picker selects a palette and a legacy dark backup restores it to dark mode', async () => {
+  const app = await open('./TestApp.tsx', { platform: 'android', width: 360, height: 740 });
+  await app.waitFor('id:theme');
+  await app.press('id:theme');
+  await app.press('专业效率');
+  expect(JSON.parse(app.storage()[STORAGE_KEY]!).theme).toBe('light');
+  const original = initialWorkspace();
+  original.theme = 'dark';
+  await app.press('label:书架');
+  await app.press('id:import');
+  await app.type('id:import-content', JSON.stringify({ format: 'novel-editor-backup', workspace: original }));
+  await app.press('id:confirm-import');
+  expect(JSON.parse(app.storage()[STORAGE_KEY]!).theme).toBe('dark');
+  await app.press('id:theme');
+  await app.press('东方国风');
+  expect(JSON.parse(app.storage()[STORAGE_KEY]!).theme).toBe('oriental');
+});
+
 test('Android search replaces the current document in one undo step and preserves formatting', async () => {
   const value = initialWorkspace();
   const chapter = value.books[0]!.chapters[0]!;

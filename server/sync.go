@@ -16,6 +16,11 @@ const blockSize = 256 * 1024
 const objectLimit = 64 << 20
 const accountLimit = 256 << 20
 
+// Two-theme clients verify their light fallback just like any other account-owned block.
+const legacyLight = `"light"`
+
+var legacyLightHash = digest([]byte(legacyLight))
+
 type mutation struct {
 	Key    string   `json:"key"`
 	Base   int64    `json:"base,omitempty"`
@@ -417,7 +422,14 @@ func (s *service) pull(w http.ResponseWriter, r *http.Request, id identity) erro
 		if first.Valid {
 			cursor = first.Int64
 		}
-		rows, err = s.db.Query("SELECT key,manifest,rev,changed FROM versions WHERE owner=? AND rev>? AND rev<=? ORDER BY key", id.user, rowsAfter, cursor)
+		query := "SELECT key,manifest,rev,changed FROM versions WHERE owner=? AND rev>? AND rev<=?"
+		args := []any{id.user, rowsAfter, cursor}
+		if q.Get("themes") == "3" && q.Get("refreshTheme") == "1" {
+			// On upgrade, refresh just the cached theme at this page's revision.
+			query += " UNION SELECT * FROM (SELECT key,manifest,rev,changed FROM versions WHERE owner=? AND key=? AND rev<=? ORDER BY rev DESC LIMIT 1)"
+			args = append(args, id.user, keyOf("theme"), cursor)
+		}
+		rows, err = s.db.Query(query+" ORDER BY key", args...)
 	}
 	if err != nil {
 		return err
@@ -437,6 +449,30 @@ func (s *service) pull(w http.ResponseWriter, r *http.Request, id identity) erro
 	}
 	if err = rows.Err(); err != nil {
 		return err
+	}
+	if err = rows.Close(); err != nil {
+		return err
+	}
+	if q.Get("themes") != "3" {
+		for i := range changes {
+			ch := &changes[i]
+			if ch.Key != keyOf("theme") || ch.Blocks == nil {
+				continue
+			}
+			manifest, _ := json.Marshal(ch.Blocks)
+			var theme string
+			err = s.db.QueryRow(`SELECT json_extract(group_concat(CAST(b.bytes AS TEXT), '' ORDER BY CAST(j.key AS INTEGER)), '$')
+				FROM json_each(?) j JOIN blocks b ON b.owner=? AND b.hash=j.value`, string(manifest), id.user).Scan(&theme)
+			if err != nil {
+				return err
+			}
+			if theme != "light" && theme != "dark" {
+				if _, err := s.db.Exec("INSERT OR IGNORE INTO blocks(owner,hash,bytes,created) VALUES(?,?,?,?)", id.user, legacyLightHash, []byte(legacyLight), time.Now().Unix()); err != nil {
+					return err
+				}
+				ch.Blocks = []string{legacyLightHash}
+			}
+		}
 	}
 	nextKey := ""
 	if bootstrap && len(changes) == 128 {
@@ -467,7 +503,7 @@ func (s *service) maintain(ctx context.Context) {
 				{"DELETE FROM sessions WHERE NOT " + validSession, []any{now - 30*day, now - 90*day}},
 				{"UPDATE users SET floor=max(floor,coalesce((SELECT max(rev) FROM versions WHERE owner=users.id AND changed<?),0))", []any{(now - 30*day) * 1000}},
 				{"DELETE FROM versions AS v WHERE EXISTS(SELECT 1 FROM versions AS newer JOIN users u ON u.id=newer.owner WHERE newer.owner=v.owner AND newer.key=v.key AND newer.rev>v.rev AND newer.rev<=u.floor)", nil},
-				{"DELETE FROM blocks AS b WHERE created<? AND NOT EXISTS(SELECT 1 FROM versions v,json_each(v.manifest) j WHERE v.owner=b.owner AND j.value=b.hash)", []any{now - day}},
+				{"DELETE FROM blocks AS b WHERE created<? AND hash!=? AND NOT EXISTS(SELECT 1 FROM versions v,json_each(v.manifest) j WHERE v.owner=b.owner AND j.value=b.hash)", []any{now - day, legacyLightHash}},
 			}
 			for _, st := range statements {
 				if _, err = tx.ExecContext(ctx, st.sql, st.args...); err != nil {

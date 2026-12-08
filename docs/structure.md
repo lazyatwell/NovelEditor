@@ -4,6 +4,8 @@
 
 所有测试源码统一放在 `tests/`，包括新增用例、测试入口、夹具、浏览器验证脚本和平台专用测试工程。运行生成的截图、日志与验收报告保存在 `test-results/`。测试命令见[开发指南](dev.md#开发命令)。
 
+`dist/updates/<平台>/<构建号>-<时间戳>/` 保存可上传的客户端产物。`test-results/updates/` 保存各次发布的校验清单、线上版本和清理结果。Android build 21 的标准产物为本次重建包，同目录的 `20261208-2010/` 保存首次发布的签名包。[产物入口](dev.md#账号与同步服务开发环境) · [本轮清理记录](../test-results/updates/deploy-20261208-web23-win22-android21/cleaned.json)
+
 ```text
 README.md                       项目简介、文档导航和本地产物入口
 AGENTS.md                       测试文件位置与文档同步维护约定
@@ -36,7 +38,7 @@ lib/sync-api.ts                 增量/快照分页、分块、SHA-256 校验与
 server/                         Go 服务、SQLite 初始化、认证、结构校验与同步事务
 server/cmd/                     Windows DPAPI 助手及设置子进程搜索路径的启动器
 server/deploy/                  用户级 systemd 单元、备份、Certbot DNS 钩子及发布切换
-scripts/build-sync.mjs          本机 Go 构建、Windows 便携包、Linux 与 Web 发布包及三端上传目录
+scripts/build-sync.mjs          本机 Go 构建、Windows 便携包、Linux 服务归档和三端上传目录，可复用已发布的 Web 文件
 native/android/AccountVault.java Android Keystore 加密的本机会话
 tests/account-native/           独立 Windows QA 程序，验证 DPAPI、摘要及账号目录
 tests/Account*.test.tsx         账号页、Android 宿主桥接、离线保存与同步回执的无界面用例
@@ -44,6 +46,7 @@ tests/sync-model.test.ts        基线合并、操作组及复制作品关联 ID
 tests/sync-service.mjs          独立 SQLite 测试服务和仅限回环的临时端口
 tests/test-account-sync.mjs     多账号、并发、真实大稿、历史和备份恢复集成测试
 tests/test-account-web.mjs      桌面刷新与账号隔离、双浏览器离线冲突、退出与 IndexedDB
+tests/test-legacy-theme-web.mjs 已发行亮暗版 Web 读取和修改国风书架的兼容回归
 tests/test-mobile-session.mjs   移动账号页安全区与明暗渲染、浏览器重启、长期离线、撤销和重设密码
 tests/measure-web-startup.mjs   测量正式书架的首次显示和刷新，记录 WASM 下载字节与时间
 tests/test-cert-hook.py         DNS 验证钩子的模拟 Cloudflare 请求与凭据作用域
@@ -56,9 +59,10 @@ components/TouchSelection.tsx   手机长按、按帧合并手柄拖选、缓存
 components/SwipeEntry.tsx       作品/人设/待定条目的左滑操作、右滑收起与滑动后点击抑制
 components/HistoryRecords.tsx   当前正文快照与已删除作品正文的预览、导出、恢复
 components/SearchReplace.tsx    搜索面板、定位、高亮、替换事务与全本确认
-components/ui.tsx               通用输入、按钮及带圆点的状态文字
+components/ui.tsx               通用输入、按钮、书架主题选择器及带圆点的状态文字
 pages/Workspace.tsx             书架/分区、独立编辑、字数与保存/同步底栏、空目录、清空删除确认及失败重试/导出入口
 lib/model.ts                    文档/条目模型、章节及移动序号规则、快照、备份校验及旧版迁移
+lib/themes.ts                   三个主题的顺序、默认值、名称、语义配色及偏好校验
 lib/book-history.ts             作品移除及完整正文独立留存、空书架位置与恢复为新作品
 lib/chapter-transfer.ts         章首尾边界、相邻章原子移动、富文本/批注标识迁移与自动历史
 lib/persistence.ts              60 秒固定期限、惰性快照、串行写入/真实结果、失败稿保留及新稿继续提交
@@ -102,7 +106,7 @@ tests/EmptyChapter.test.tsx     四种清空确认/取消、新空章豁免、�
 tests/Formatting.test.tsx       组合文字装饰、对齐、撤销和保存的无界面回归
 tests/HistoryRetention.test.tsx 历史上限、恢复最早记录、导入与重新打开
 tests/IdeaMove.test.tsx         正文移动、选区菜单、删除后续号、重开/导入和分区隔离回归
-tests/Layout.test.tsx           原生明暗底栏、宽窄屏切换、缩短视口及长正文光标截图
+tests/Layout.test.tsx           Windows 原生三套配色、明暗底栏、宽窄屏切换、缩短视口及长正文光标截图
 tests/MobileFeatures.test.tsx   Android 横竖屏书架入口、批注命中/关闭/长内容、选区与删除回归及截图
 tests/RecoveryLayout.test.tsx   Windows 窄屏/短窗口弹窗与真实配额错误截图
 tests/RotationProbe.test.tsx    Android 同一编辑页双向旋转时的批注命中、正文及格式保持
@@ -124,12 +128,13 @@ tests/selection.test.ts         选区边界、Unicode 字素和选区计数
 tests/selection-gesture.test.ts 手柄命中与边缘滚动
 tests/workspace-storage.test.ts 大历史配额/无损封装、引用校验、空白判定与空目录备份
 tests/test-web-storage.mjs      Playwright 实际 IndexedDB 大数据、事务中断、隔离和新页面回读
+tests/test-themes-web.mjs       浏览器实际取色、刷新、键盘选择及窄屏触控主题回归
 tests/native/                   Windows 生产文件后端大数据迁移/读写测试，使用独立应用标识
 tests/android-storage/          独立 Android QA 包，验证迁移、缩进、历史上限、大数据写入及进程重开
 tests/android-autosave/         用虚构作品验证正式编辑页、真实计时器、Java 写盘及冷启动读取
 package.json                    项目信息、Node 版本要求与开发命令（含 dev:android 实机热更新）
 tsconfig.json                   TypeScript 检查配置
-nsh.json                        应用标识、打包、能力范围及明暗主题状态色
+nsh.json                        应用标识、打包、能力范围及 NSH 主题色角色声明
 docs/demand.md                  原始需求与后续需求
 docs/account-sync.md            账号登录与多端同步的协议、迁移、开发部署边界、域名证书及验收方案
 docs/amend.md                   按实际日期记录的需求落实与问题修复

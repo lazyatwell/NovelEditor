@@ -1,5 +1,31 @@
-import { Canvas, Text, View, token } from 'nsh';
-import { Button, Input } from 'nsh/base';
+import { Canvas, Text, View, token, windowSize } from 'nsh';
+import { Button, Input, Select } from 'nsh/base';
+import { isTheme, palettes, themeOptions, type Theme } from '../lib/themes.ts';
+
+export function ThemeSelect(props: { value: Theme; onChange: (value: Theme) => void }) {
+  const title = () => themeOptions.find(option => option.value === props.value)!.title;
+  return <Select
+    accessibilityLabel="主题" items={themeOptions} value={props.value}
+    onChange={({ value }) => { if (isTheme(value)) props.onChange(value); }}
+    align="end" offset={4}
+    popupClass="min-w-[160px] rounded-xl border border-border bg-popover p-1 shadow-md"
+    backdropClass="bg-scrim/50"
+    itemClass="h-12 justify-center rounded-lg px-3 selected:bg-secondary focus:ring-2 focus:ring-ring"
+    trigger={<View testID="theme" class="h-12 shrink-0 flex-row items-center justify-center gap-1.5 rounded-lg px-2 hover:bg-muted active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring">
+      <View accessible={false} class="h-2 w-2 rounded-full bg-primary" />
+      <Text class="text-sm font-medium text-foreground">{windowSize().width >= 600 ? title() : '主题'}</Text>
+      <Canvas accessible={false} style={{ width: 12, height: 8 }} draw={cx => {
+        cx.strokeStyle = token('muted-foreground'); cx.lineWidth = 1.6;
+        cx.beginPath(); cx.moveTo(2, 2); cx.lineTo(6, 6); cx.lineTo(10, 2); cx.stroke();
+      }} />
+    </View>}
+    renderItem={item => <View class="flex-row items-center gap-2">
+      <View accessible={false} class="h-3 w-3 rounded-full" style={{ backgroundColor: isTheme(item.value) ? palettes[item.value].primary : undefined }} />
+      <Text class="flex-1 text-sm text-popover-foreground">{item.title}</Text>
+      <If when={item.value === props.value}><Text class="text-xs font-medium text-secondary-foreground">当前</Text></If>
+    </View>}
+  />;
+}
 
 export function Action(props: {
   label: string;
@@ -19,10 +45,10 @@ export function Action(props: {
       onPress={props.onPress}
       class={
         props.primary
-          ? 'rounded-lg bg-[#375d4c] px-4 py-2.5 active:opacity-70'
+          ? 'rounded-lg bg-primary px-4 py-2.5 hover:opacity-90 active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring'
           : props.active
-            ? 'rounded-lg bg-[#e2ebe4] dark:bg-[#294034] px-3 py-2 active:opacity-70'
-            : 'rounded-lg px-3 py-2 hover:bg-[#ebeee8] dark:hover:bg-[#27302b] active:opacity-60'
+            ? 'rounded-lg bg-secondary px-3 py-2 active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring'
+            : 'rounded-lg px-3 py-2 hover:bg-muted active:opacity-60 focus-visible:ring-2 focus-visible:ring-ring'
       }
       style={{ opacity: props.disabled ? 0.35 : 1, ...(props.truncate ? { minWidth: 0, flexShrink: 1 } : {}) }}
     >
@@ -30,10 +56,10 @@ export function Action(props: {
         style={props.truncate ? { maxWidth: '100%', numberOfLines: 1 } : {}}
         class={
           props.primary
-            ? 'text-sm font-medium text-white'
+            ? 'text-sm font-medium text-primary-foreground'
             : props.active
-              ? 'text-sm font-medium text-[#375d4c] dark:text-[#bfdbca]'
-              : 'text-sm text-[#5b685f] dark:text-[#bac8be]'
+              ? 'text-sm font-medium text-secondary-foreground'
+              : 'text-sm text-muted-foreground'
         }
       >
         {props.label}
@@ -62,7 +88,7 @@ export function Field(props: {
       masked={props.masked}
       autoCorrect={props.masked ? false : undefined}
       onChange={({ value }) => props.onChange(value)}
-      class="rounded-lg border border-[#dfe5dd] dark:border-[#3c4941] bg-white dark:bg-[#202923] px-3 py-2.5 text-sm text-[#28392e] dark:text-[#dde8e0]"
+      class="rounded-lg border border-input bg-card px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring"
       style={{
         minHeight: props.multiline ? 96 : 40,
         ...(props.height ? { height: props.height, maxHeight: props.height } : {}),
@@ -79,12 +105,12 @@ export function PasswordField(props: {
   onChange: (v: string) => void;
 }) {
   return (
-    <View class="flex-row items-center rounded-lg border border-border bg-background focus-within:border-primary">
+    <View class="flex-row items-center rounded-lg border border-input bg-card focus-within:border-ring">
       <Input
         testID={props.id}
         accessibilityLabel={props.placeholder}
         placeholder={props.placeholder}
-        class="flex-1 px-3 py-2 text-sm text-foreground"
+        class="flex-1 px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground"
         style={{ minHeight: 44 }}
         maxLength={50}
         value={props.value}
@@ -125,10 +151,10 @@ export function PasswordField(props: {
   );
 }
 export function Label(props: { text: string }) {
-  return <Text class="text-xs font-medium text-[#879187] dark:text-[#9bac9f]">{props.text}</Text>;
+  return <Text class="text-xs font-medium text-muted-foreground">{props.text}</Text>;
 }
 export function Rule() {
-  return <View class="h-px bg-[#e4e8e0] dark:bg-[#354139]" />;
+  return <View class="h-px bg-border" />;
 }
 
 export function StatusIndicator(props: { id: string; label: string; complete: boolean }) {
@@ -141,7 +167,7 @@ export function StatusIndicator(props: { id: string; label: string; complete: bo
 export function UpdateBadge(props: { hint: string; busy: boolean; onPress: () => void }) {
   return <Button testID="available-update" accessibilityLabel={'发现新版本，' + props.hint}
     disabled={props.busy} onPress={props.onPress} hitSlop={{ top: 12, bottom: 12 }}
-    class="rounded-md border border-transparent bg-accent px-1.5 py-1 hover:bg-secondary focus-visible:border-primary active:opacity-60 disabled:opacity-50">
+    class="rounded-md border border-transparent bg-accent px-1.5 py-1 hover:bg-muted focus-visible:border-ring active:opacity-60 disabled:opacity-50">
     <Text class="text-xs font-medium text-accent-foreground">发现新版本</Text>
   </Button>;
 }

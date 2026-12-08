@@ -50,12 +50,14 @@ try {
   const split = createChapter();
   split.doc = document('片𠀀'.repeat(80000));
   book.chapters.push(split);
+  shelf.theme = 'light';
   const initial = plan(shelf, empty);
   assert.equal(await sendOperation(api, initial), 1);
   assert.ok(stats.bytes > 10 * 1024 * 1024);
   const initialBytes = stats.bytes;
   const cloud = await head(api);
   const cloned = hydrate(cloud.base, second);
+  assert.equal(cloned.theme, 'light');
   assert.equal(cloned.books[0].chapters.length, 143);
   assert.equal(plainText(cloned.books[0].chapters.at(-1).doc), plainText(split.doc));
   assert.equal(canonical(cloned.books[0].chapters), canonical(book.chapters));
@@ -108,7 +110,7 @@ try {
   const snap1 = JSON.parse(await peer('/v1/sync/bootstrap'));
   assert.ok(snap1.nextKey);
   const keep = hydrate(newer.base, device);
-  keep.theme = 'dark';
+  keep.theme = 'oriental';
   await sendOperation(api, plan(keep, newer));
   const snap2 = JSON.parse(
     await peer(
@@ -124,6 +126,17 @@ try {
   assert.ok(snap2.changes.every((c) => c.rev <= snap1.through));
   const beforeHistory = await head(api, newer),
     historical = hydrate(beforeHistory.base, device);
+  assert.equal(historical.theme, 'oriental');
+  // Released two-theme clients can read the same revision and leave its real preference intact.
+  const legacyPage = JSON.parse(await peer('/v1/sync/changes?after=' + newer.cursor));
+  const legacyTheme = legacyPage.changes.find(c => c.key === objectKey('theme'));
+  assert.equal(legacyTheme.blocks[0], await shaText(canonical('light')));
+  assert.equal(await peer('/v1/blocks/' + legacyTheme.blocks[0]), canonical('light'));
+  await assert.rejects(separate('/v1/blocks/' + legacyTheme.blocks[0]), status(404));
+  const cached = { ...beforeHistory.base, [objectKey('theme')]: { ...beforeHistory.base[objectKey('theme')], value: canonical('light') } };
+  const upgraded = await pullVersions(peer, cached, beforeHistory.epoch, beforeHistory.cursor, shaText, true);
+  assert.equal(upgraded.cursor, beforeHistory.cursor);
+  assert.equal(hydrate(upgraded.base, second).theme, 'oriental');
   for (let i = 0; i < 12; i++) {
     const s = snapshot({ ...book, chapters: [first] }, '第' + i + '次');
     s.createdAt = new Date(1700000000000 + i * 1000).toISOString();

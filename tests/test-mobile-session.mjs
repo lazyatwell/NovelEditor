@@ -57,8 +57,8 @@ try {
       titleBox.x + titleBox.width <= page.viewportSize().width, JSON.stringify({ backBox, titleBox }));
     await page.screenshot({ path: join('test-results/account-sync', 'mobile-account-' + theme + '.png'), scale: 'css' });
     await back.press('Enter');
-    const toggle = theme === 'light' ? '☾ 暗色' : '☀ 亮色';
-    await page.getByRole('button', { name: toggle, exact: true }).click();
+    await page.getByRole('combobox', { name: '主题', exact: true }).click();
+    await page.getByRole('option', { name: theme === 'light' ? '暗色模式' : '专业效率', exact: true }).click();
   }
   await loginFromShelf(page);
   const mobile = db.prepare("SELECT id FROM sessions JOIN mobile_sessions ON session_id=id WHERE label='Web'").get();

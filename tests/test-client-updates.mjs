@@ -105,7 +105,14 @@ try {
     JSON.stringify({ versionBox, badgeBox }));
   await page.screenshot({ path: join(output, 'shelf-light.png') });
   await page.getByPlaceholder('作品名称').fill('更新后仍在书架');
-  await page.getByRole('button', { name: '☾ 暗色', exact: true }).click();
+  const themePicker = page.getByRole('combobox', { name: '主题', exact: true });
+  // The installed release may still have the original light/dark toggle.
+  if (await themePicker.count()) {
+    await themePicker.click();
+    await page.getByRole('option', { name: '暗色模式', exact: true }).click();
+  } else {
+    await page.getByRole('button', { name: '☾ 暗色', exact: true }).click();
+  }
   await page.setViewportSize({ width: 390, height: 800 });
   await page.getByRole('button', { name: '书架', exact: true }).click();
   await badge.scrollIntoViewIfNeeded();
@@ -116,6 +123,7 @@ try {
   await Promise.all([page.waitForNavigation(), badge.press('Enter')]);
   await page.setViewportSize({ width: 1200, height: 850 });
   await page.getByText(`v${newer.build} · ${newer.stamp}`, { exact: true }).waitFor();
+  await themePicker.getByText('暗色模式', { exact: true }).waitFor();
   assert.equal(await page.getByPlaceholder('作品名称').inputValue(), '更新后仍在书架');
   await rechecked;
   assert.equal(await badge.count(), 0);

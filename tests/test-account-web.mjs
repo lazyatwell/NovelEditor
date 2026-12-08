@@ -49,6 +49,9 @@ try {
   }
   const cloudTitle = '云端同步样稿';
   await page.getByPlaceholder('作品名称').fill(cloudTitle);
+  const themeButton = page.getByRole('combobox', { name: '主题', exact: true });
+  await themeButton.click();
+  await page.getByRole('option', { name: '专业效率', exact: true }).click();
   await account.click();
   assert.equal(await page.getByText('重设密码', { exact: true }).count(), 0);
   const loginPassword = page.getByPlaceholder('密码', { exact: true });
@@ -110,6 +113,7 @@ try {
     continuePull();
   }
   await peer.getByText(cloudTitle, { exact: true }).first().waitFor();
+  await peer.getByText('专业效率', { exact: true }).waitFor();
   await peer.unroute(firstPull);
   await peer.reload();
   await peer.getByRole('button', { name: user, exact: true }).waitFor();
@@ -136,16 +140,16 @@ try {
   await accountButton.hover();
   assert.ok((await accountButton.innerText()).startsWith(user.slice(0, 2)));
   const accountBox = await accountButton.boundingBox();
-  const themeButton = page.getByRole('button', { name: '☾ 暗色', exact: true });
   const themeBox = await themeButton.boundingBox();
   const exportBox = await page.getByRole('button', { name: '导出', exact: true }).boundingBox();
   assert.ok(accountBox && themeBox && exportBox && accountBox.x >= 0 && accountBox.width >= 40 &&
     accountBox.x + accountBox.width <= themeBox.x + 1 && exportBox.x + exportBox.width <= 360);
   await page.screenshot({ path: 'test-results/account-sync/username-light.png' });
   await themeButton.click();
-  await page.getByRole('button', { name: '☀ 亮色', exact: true }).waitFor();
+  await page.getByRole('option', { name: '暗色模式', exact: true }).click();
   await page.screenshot({ path: 'test-results/account-sync/username-dark.png' });
-  await page.getByRole('button', { name: '☀ 亮色', exact: true }).click();
+  await themeButton.click();
+  await page.getByRole('option', { name: '东方国风', exact: true }).click();
   await page.setViewportSize({ width: 1200, height: 850 });
   await page.getByPlaceholder('作品名称').fill('设备甲云端稿');
   await accountButton.click();
@@ -168,6 +172,7 @@ try {
     .waitFor();
   await peer.getByText('返回书架', { exact: true }).click();
   await peer.getByText('设备乙离线稿（本机冲突稿）', { exact: true }).first().waitFor();
+  await peer.getByText('东方国风', { exact: true }).waitFor();
   const first = await context.newPage();
   await first.goto(service.origin);
   await first.getByText('账号', { exact: true }).click();
@@ -224,6 +229,7 @@ try {
   await page.getByText('账号', { exact: true }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: '账号', exact: true }).waitFor();
+  await page.getByText('专业效率', { exact: true }).waitFor();
   await writeFile(
     'test-results/account-sync/browser.json',
     JSON.stringify(
