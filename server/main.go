@@ -201,6 +201,9 @@ func run() error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	if command == "prune-updates" {
+		return (clientCatalog{updates: *updates, web: *web}).prune()
+	}
 	s, err := openService(*file)
 	if err != nil {
 		return err
@@ -237,7 +240,7 @@ func run() error {
 		return tx.Commit()
 	case "serve":
 	default:
-		return errors.New("expected serve, invite, reset-code, backup or restore-epoch")
+		return errors.New("expected serve, invite, reset-code, backup, restore-epoch or prune-updates")
 	}
 	host, _, err := net.SplitHostPort(*addr)
 	if err != nil {

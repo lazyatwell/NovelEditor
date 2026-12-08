@@ -22,7 +22,7 @@ export async function build(check = false, destination = resolve(root, 'dist')) 
     return;
   }
   const stage = await mkdtemp(resolve(root, '.tools/web-release-'));
-  const { build: buildNumber, stamp } = checkedVersion('web');
+  const { version, build: buildNumber, stamp } = checkedVersion('web');
   const cli = process.env.NSH_BIN || resolve(root, '.tools/nsh/bin', process.platform === 'win32' ? 'nsh.exe' : 'nsh');
   execFileSync(cli, ['package', '.', '--target', 'web', '--name', 'NovelEditor', '--build', String(buildNumber), '--out', stage],
     { cwd: root, stdio: 'inherit', windowsHide: true });
@@ -56,6 +56,6 @@ export async function build(check = false, destination = resolve(root, 'dist')) 
   await writeFile(resolve(destination, 'nsh.json'), JSON.stringify({ ...manifest, build: buildNumber }, null, 2));
   await cp(resolve(root, '.tools/nsh/LICENSE-APACHE'), resolve(destination, 'app/LICENSE-APACHE'));
   await writeFile(resolve(destination, 'index.html'), html);
-  await writeFile(resolve(destination, 'release.json'), JSON.stringify({ build: buildNumber, stamp }) + '\n');
+  await writeFile(resolve(destination, 'release.json'), JSON.stringify({ version, build: buildNumber, stamp }) + '\n');
 }
 if (process.argv[1] && relative(root, resolve(process.argv[1])).replaceAll('\\', '/') === 'scripts/web-build.mjs') await build(process.argv.includes('--check'));

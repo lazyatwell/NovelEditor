@@ -7,30 +7,39 @@ import { promisify } from 'node:util';
 import { nextVersions } from '../scripts/client-versions.mjs';
 
 const targets = ['web', 'windows', 'android'];
-const previous = Object.fromEntries(targets.map(t => [t, { build: 15, stamp: '261208_2359', source: 'a/' + t }]));
+const version = '0.2.5';
+const previous = Object.fromEntries(targets.map(t => [t, { version, build: 15, stamp: '261208_2359', source: 'a/' + t }]));
 const same = Object.fromEntries(targets.map(t => [t, 'a/' + t]));
 const date = new Date('2026-12-08T16:01:12Z');
 
 test('identical client code keeps its released minute and build on a later machine', () => {
-  assert.deepEqual(nextVersions(previous, same, date, 15), previous);
+  assert.deepEqual(nextVersions(previous, same, date, 15, version), previous);
 });
 
 test('a shared change assigns one new build and the UTC+8 calendar date to all clients', () => {
   const hashes = Object.fromEntries(targets.map(t => [t, 'b/' + t]));
-  const next = nextVersions(previous, hashes, date, 15);
-  for (const t of targets) assert.deepEqual(next[t], { build: 16, stamp: '261209_0001', source: hashes[t] });
-  assert.deepEqual(nextVersions(next, hashes, new Date('2027-01-01'), 15), next);
+  const next = nextVersions(previous, hashes, date, 15, version);
+  for (const t of targets) assert.deepEqual(next[t], { version, build: 16, stamp: '261209_0001', source: hashes[t] });
+  assert.deepEqual(nextVersions(next, hashes, new Date('2027-01-01'), 15, version), next);
+});
+
+test('a single-target release takes the manifest version, including when upgrading a build-only record', () => {
+  const legacy = { ...previous, web: { build: 15, stamp: '261208_2359', source: same.web } };
+  const next = nextVersions(legacy, { web: same.web }, date, 15, '1.0.12');
+  assert.deepEqual(next.web, { version: '1.0.12', build: 16, stamp: '261209_0001', source: same.web });
+  assert.deepEqual(next.android, previous.android);
+  assert.deepEqual(next.windows, previous.windows);
 });
 
 test('independent platform changes and same-minute rebuilds advance only the affected builds', () => {
-  const first = nextVersions(previous, { ...same, android: 'a/new-apk' }, date, 15);
+  const first = nextVersions(previous, { ...same, android: 'a/new-apk' }, date, 15, version);
   assert.deepEqual(first.web, previous.web);
   assert.deepEqual(first.windows, previous.windows);
   assert.equal(first.android.build, 16);
-  const next = nextVersions(first, { web: 'b/web', windows: 'b/windows', android: 'b/newer-apk' }, date, 15);
+  const next = nextVersions(first, { web: 'b/web', windows: 'b/windows', android: 'b/newer-apk' }, date, 15, version);
   assert.deepEqual(Object.values(next).map(v => v.build), [17, 17, 18]);
   assert.equal(next.android.stamp, first.android.stamp);
-  const split = nextVersions(previous, { ...same, web: 'a/new-web', android: 'a/new-apk' }, date, 15);
+  const split = nextVersions(previous, { ...same, web: 'a/new-web', android: 'a/new-apk' }, date, 15, version);
   assert.deepEqual(Object.values(split).map(v => v.build), [16, 15, 17]);
 });
 
@@ -40,7 +49,7 @@ test('separate packaging processes allocate once and build from the recorded per
   const project = await mkdtemp(join(output, 'numbering-'));
   for (const dir of ['scripts', 'lib', 'native/android']) await mkdir(join(project, dir), { recursive: true });
   await copyFile('scripts/client-versions.mjs', join(project, 'scripts/client-versions.mjs'));
-  await writeFile(join(project, 'nsh.json'), JSON.stringify({ id: 'version.fixture', build: 14 }, null, 2));
+  await writeFile(join(project, 'nsh.json'), JSON.stringify({ id: 'version.fixture', version, build: 14 }, null, 2));
   const initial = Object.fromEntries(targets.map(t => [t, { build: 14, stamp: '', source: '' }]));
   await writeFile(join(project, 'lib/client-versions.ts'), 'export const clientVersions = ' + JSON.stringify(initial) + ';');
   const check = async (target: string) => {

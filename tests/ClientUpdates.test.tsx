@@ -18,8 +18,11 @@ test('Web keeps an unsaved manuscript on screen and allows updating after storag
     } } },
   });
   await app.waitFor('id:client-version');
+  expect(app.texts()).toContain(`v${clientVersions.web.version} · ${clientVersions.web.stamp}`);
   await app.clock!.fastForward(3000);
   await app.waitFor('id:available-update');
+  expect(app.shows('id:update-dot')).toBe(true);
+  expect(app.texts().includes('发现新版本')).toBe(false);
   await app.type('id:book-title', '刷新前的稿件');
   await app.waitFor('id:save-error');
   await app.press('id:available-update');
@@ -41,12 +44,14 @@ for (const target of ['windows', 'android'] as const) {
       network: { [url]: { body: newer } },
     });
     await app.waitFor('id:client-version');
-    expect(app.texts()).toContain(`v${local.build} · ${local.stamp}`);
+    expect(app.texts()).toContain(`v${local.version} · ${local.stamp}`);
     const requests = () => app.requests().filter(r => r.url === url);
     expect(requests().length).toBe(0);
     expect(app.shows('id:available-update')).toBe(false);
     await app.clock!.fastForward(3000);
     await app.waitFor('id:available-update');
+    expect(app.shows('id:update-dot')).toBe(true);
+    expect(app.texts().includes('发现新版本')).toBe(false);
     expect(requests().length).toBe(1);
     expect(app.openedUrls().length).toBe(0);
     await app.press('id:available-update');

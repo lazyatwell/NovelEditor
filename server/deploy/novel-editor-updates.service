@@ -1,0 +1,8 @@
+[Unit]
+Description=Remove superseded Novel Editor client releases
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/flock %h/.local/share/novel-editor-sync/deploy.lock %h/.local/share/novel-editor-sync/current/novel-editor-sync prune-updates -updates %h/.local/share/novel-editor-sync/updates -web %h/.local/share/novel-editor-sync/current/web
+UMask=0077
+NoNewPrivileges=true

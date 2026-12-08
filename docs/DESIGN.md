@@ -36,12 +36,14 @@
 
 | 状态变化 | 呈现与交互 |
 | --- | --- |
-| 打开书架 | 页脚显示随客户端发布的构建号和东八区时间。版本文字静态显示，后台检查不占用书架的操作空间。 |
-| 发现本端新版 | 在版本号后原位出现「发现新版本」小按钮。允许窄栏换行，触屏扩大点击范围。即时呈现，兼容减弱动态效果。 |
-| 悬停、键盘聚焦或按下 | 沿用主题的强调色、可见焦点和按下反馈，标签保持原位。屏幕阅读器读出下载或刷新动作。 |
+| 打开书架 | 页脚显示本端正式版本号和东八区发布时间，预留更新按钮的高度。 |
+| 发现本端新版 | 版本号旁出现 8 点红色圆点。按钮沿用待处理状态色，桌面点击区域为 32 点，窄屏触控区域为 48 点。圆点即时出现，兼容减弱动态效果。 |
+| 悬停、键盘聚焦或按下 | 按钮有悬停底色、可见焦点和按下反馈。读屏标签包含「发现新版本」及本端的下载或刷新动作。 |
 | 执行更新 | 操作进行时禁止重复点击。Web 保存失败时留在原页，系统无法打开下载时保留按钮，错误沿用现有提示。 |
 
 2026-12-08 核对了圆角、字号、间距、基线和明暗主题的文字对比。204 点宽的原生侧栏和 390 像素宽的浏览器书架都可同排显示版本与徽标。Edge 已通过键盘激活更新。系统读屏播报与 Android 真机触控留待实机验收。[Windows 明色](../test-results/updates/windows-light.png) · [Windows 暗色](../test-results/updates/windows-dark.png) · [Web 明色](../test-results/updates/shelf-light.png) · [窄屏暗色](../test-results/updates/shelf-dark-mobile.png)
+
+同日改为正式版本号和红点后，Windows 明暗主题与 Edge 桌面、窄屏均已目视核对。8 点圆点与版本文字垂直居中，形状和间距在主题切换后保持一致。Edge 已通过读屏名称定位按钮，并用回车触发保稿刷新。系统读屏、Android 真机触控待验。[Windows 明色红点](../test-results/updates/version-dot-windows-light.png) · [Windows 暗色红点](../test-results/updates/version-dot-windows-dark.png) · [Web 明色红点](../test-results/updates/version-dot-web-light.png) · [窄屏暗色红点](../test-results/updates/version-dot-web-dark-mobile.png)
 
 ## 账号页
 

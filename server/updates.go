@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,9 +17,10 @@ var clientPackages = map[string]string{"windows": "NovelEditor-Windows-x64.zip",
 
 type clientCatalog struct{ updates, web string }
 type clientRelease struct {
-	Build int    `json:"build"`
-	Stamp string `json:"stamp"`
-	dir   string
+	Version string `json:"version,omitempty"`
+	Build   int    `json:"build"`
+	Stamp   string `json:"stamp"`
+	dir     string
 }
 
 func (v clientRelease) tag() string { return strconv.Itoa(v.Build) + "-" + v.Stamp }
@@ -45,6 +48,10 @@ func webRelease(dir string) *clientRelease {
 		!nonemptyFile(filepath.Join(dir, "app", "manifest.webmanifest")) {
 		return nil
 	}
+	return releaseMarker(dir)
+}
+
+func releaseMarker(dir string) *clientRelease {
 	marker := filepath.Join(dir, "release.json")
 	if info, err := os.Lstat(marker); err != nil || !info.Mode().IsRegular() || info.Size() > 1024 {
 		return nil
@@ -72,9 +79,18 @@ func (c clientCatalog) published(target, tag string) *clientRelease {
 			return site
 		}
 	} else if file, ok := clientPackages[target]; ok && nonemptyFile(filepath.Join(v.dir, file)) {
-		return v
+		if _, err := os.Lstat(filepath.Join(v.dir, "release.json")); errors.Is(err, os.ErrNotExist) {
+			return v // Packages published before the version field had no marker.
+		}
+		if info := releaseMarker(v.dir); info != nil && info.tag() == tag {
+			return info
+		}
 	}
 	return nil
+}
+
+func (v clientRelease) newerThan(other *clientRelease) bool {
+	return other == nil || v.Build > other.Build || (v.Build == other.Build && v.Stamp > other.Stamp)
 }
 
 func (c clientCatalog) latest(target string) *clientRelease {
@@ -88,7 +104,7 @@ func (c clientCatalog) latest(target string) *clientRelease {
 			continue
 		}
 		v := parseRelease(entry.Name())
-		if v == nil || (best != nil && v.Build <= best.Build) {
+		if v == nil || !v.newerThan(best) {
 			continue
 		}
 		if v = c.published(target, entry.Name()); v != nil {
@@ -96,6 +112,42 @@ func (c clientCatalog) latest(target string) *clientRelease {
 		}
 	}
 	return best
+}
+
+// Run under the deployment lock, after a successful service switch or an atomic client upload.
+func (c clientCatalog) prune() error {
+	info, err := os.Lstat(c.updates)
+	if err != nil || !info.IsDir() {
+		return fmt.Errorf("expected updates directory at %q", c.updates)
+	}
+	for _, target := range []string{"web", "windows", "android"} {
+		dir := filepath.Join(c.updates, target)
+		info, err := os.Lstat(dir)
+		if err != nil || !info.IsDir() {
+			return fmt.Errorf("expected platform directory at %q", dir)
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		best := c.latest(target)
+		if best == nil {
+			continue
+		}
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			old := c.published(target, entry.Name())
+			if old != nil && best.newerThan(old) {
+				if err := os.RemoveAll(old.dir); err != nil {
+					return err
+				}
+				fmt.Printf("Removed superseded %s release %s\n", target, old.tag())
+			}
+		}
+	}
+	return nil
 }
 
 func (c clientCatalog) routes(mux *http.ServeMux) {

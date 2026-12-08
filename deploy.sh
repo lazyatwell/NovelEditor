@@ -57,7 +57,7 @@ rollback=0
 reconfigured=0
 old=$(readlink -f "$base/current" 2>/dev/null || true)
 [[ -L "$base/current" ]] || old=
-managed=(novel-editor-sync.service novel-editor-backup.timer novel-editor-cert.timer)
+managed=(novel-editor-sync.service novel-editor-backup.timer novel-editor-cert.timer novel-editor-updates.path)
 switch_release() {
   ln -s "$1" "$tmp/next"
   mv -Tf "$tmp/next" "$base/current"
@@ -88,7 +88,7 @@ finish() {
       for name in .env service.env; do
         if [[ -f $tmp/old/$name ]]; then install -m600 "$tmp/old/$name" "$config/$name"; else rm -f -- "$config/$name"; fi
       done
-      for path in "$release"/deploy/*.service "$release"/deploy/*.timer; do
+      for path in "${unit_files[@]}"; do
         unit=${path##*/}
         if [[ -f $tmp/units/$unit ]]; then install -m600 "$tmp/units/$unit" "$units/$unit"; else rm -f -- "$units/$unit"; fi
       done
@@ -126,6 +126,7 @@ if [[ ! -d $release ]]; then
 fi
 (cd "$release" && sha256sum --quiet -c SHA256SUMS)
 settings="$release/deploy/config.py"
+unit_files=("$release"/deploy/*.service "$release"/deploy/*.timer "$release"/deploy/*.path)
 python3 "$settings" prepare "$env_file" "$config/.env" "$tmp/new.env"
 domain=$(python3 "$settings" "$tmp/new.env" SYNC_DOMAIN)
 port=$(python3 "$settings" "$tmp/new.env" SYNC_PORT)
@@ -165,7 +166,7 @@ mkdir "$tmp/units" "$tmp/old"
 for name in .env service.env; do
   if [[ -f $config/$name ]]; then cp -- "$config/$name" "$tmp/old/$name"; fi
 done
-for path in "$release"/deploy/*.service "$release"/deploy/*.timer; do
+for path in "${unit_files[@]}"; do
   unit=${path##*/}
   if [[ -f $units/$unit ]]; then cp -- "$units/$unit" "$tmp/units/$unit"; fi
 done
@@ -174,7 +175,7 @@ for unit in "${managed[@]}"; do
   if systemctl --user is-enabled --quiet "$unit"; then touch "$tmp/$unit.enabled"; fi
 done
 rollback=1
-for unit in novel-editor-cert.timer novel-editor-backup.timer; do
+for unit in novel-editor-cert.timer novel-editor-backup.timer novel-editor-updates.path; do
   if [[ -f $tmp/$unit.active ]]; then systemctl --user stop "$unit"; fi
 done
 # Let an in-progress DNS challenge clean up, and any scheduled backup finish, before switching.
@@ -190,7 +191,7 @@ fi
 reconfigured=1
 install -m600 "$tmp/new.env" "$config/.env"
 install -m600 "$tmp/service.env" "$config/service.env"
-for path in "$release"/deploy/*.service "$release"/deploy/*.timer; do install -m600 "$path" "$units/"; done
+for path in "${unit_files[@]}"; do install -m600 "$path" "$units/"; done
 switch_release "$release"
 systemctl --user daemon-reload
 if [[ -z $cert ]]; then
@@ -215,7 +216,19 @@ if ((manage_firewall)) && command -v ufw >/dev/null; then
 fi
 systemctl --user enable --now novel-editor-backup.timer
 if [[ -n $store ]]; then systemctl --user enable --now novel-editor-cert.timer; else systemctl --user disable --now novel-editor-cert.timer; fi
+systemctl --user enable --now novel-editor-updates.path
 rollback=0
+# The running release has passed health checks. Keep rollback targets until this point.
+"$release/novel-editor-sync" prune-updates -updates "$base/updates" -web "$release/web"
+[[ ! -L $base/releases && $(readlink -f -- "$base/current") == "$release" ]] || die "Unexpected release directory."
+for candidate in "$base"/releases/*; do
+  [[ $candidate != "$release" && -d $candidate && ! -L $candidate ]] || continue
+  name=${candidate##*/}
+  [[ $name =~ ^[0-9a-f]{64}$ || $name =~ ^[0-9]+\.[0-9]+\.[0-9]+-build[0-9]+-[0-9a-f]{8}$ ]] || continue
+  [[ -f $candidate/SHA256SUMS && -f $candidate/novel-editor-sync ]] || continue
+  rm -rf -- "$candidate"
+  echo "Removed superseded service release $name"
+done
 echo "HTTPS health check passed. Service and backup timer enabled."
 echo 'Generate a one-time invitation with:'
 echo '"$HOME/.local/share/novel-editor-sync/current/novel-editor-sync" invite -db "$HOME/.local/share/novel-editor-sync/data/workspace.sqlite"'

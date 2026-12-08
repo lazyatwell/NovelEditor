@@ -73,6 +73,11 @@ cp -R "$root/server/deploy" "$stage/deploy"
 cat > "$stage/novel-editor-sync" <<'SH'
 #!/bin/sh
 set -eu
+if test "$1" = prune-updates; then
+  test -f "$FIXTURE_STATE/novel-editor-updates.path.active"
+  echo prune >> "$FIXTURE_STATE/order"
+  exit 0
+fi
 test "$1" = backup && test "$2" = -db && test "$4" = -out
 test ! -e "$FIXTURE_STATE/novel-editor-sync.service.active" || exit 3
 echo backup >> "$FIXTURE_STATE/order"
@@ -101,6 +106,7 @@ printf 'uploaded APK fixture' > "$base/updates/android/17-261208_1656/NovelEdito
 test -e "$FIXTURE_STATE/novel-editor-cert.timer.enabled"
 test -e "$FIXTURE_STATE/novel-editor-sync.service.active"
 test -e "$FIXTURE_STATE/novel-editor-backup.timer.enabled"
+test -e "$FIXTURE_STATE/novel-editor-updates.path.enabled"
 test ! -e "$base/current/.env"
 grep -q '^CLOUDFLARE_API_TOKEN="fixture-token"$' "$installed"
 if grep -Eq 'CLOUDFLARE|fixture-token|DEPLOY_SSH_TARGET' "$active"; then exit 1; fi
@@ -142,8 +148,11 @@ set_field TLS_KEY_FILE "$work/key.pem"
 set_field CLOUDFLARE_API_TOKEN ''
 cp "$installed" "$work/previous.env"
 touch "$FIXTURE_STATE/fail-health"
+: > "$FIXTURE_STATE/order"
 must_fail run
 test "$(readlink -f "$base/current")" = "$first"
+test -x "$first/novel-editor-sync"
+if grep -qx prune "$FIXTURE_STATE/order"; then exit 1; fi
 cmp "$installed" "$work/previous.env"
 test -e "$FIXTURE_STATE/novel-editor-cert.timer.enabled"
 test -e "$FIXTURE_STATE/novel-editor-sync.service.active"
@@ -153,6 +162,8 @@ archive="$work/fixture.tar.gz"
 sha256sum "$archive" > "$archive.sha256"
 run --archive "$archive"
 test "$(readlink -f "$base/current")" != "$first"
+test ! -e "$first"
+grep -qx prune "$FIXTURE_STATE/order"
 test ! -e "$FIXTURE_STATE/novel-editor-cert.timer.enabled"
 test -e "$FIXTURE_STATE/novel-editor-backup.timer.active"
 must_fail renew
@@ -186,7 +197,7 @@ export HOME="$work/retention-home" FIXTURE_STATE="$work/retention-state" TZ=UTC0
 base="$HOME/.local/share/novel-editor-sync"
 backups="$base/backups"
 mkdir -p "$base/data" "$backups" "$FIXTURE_STATE"
-ln -s "$first" "$base/current"
+ln -s "$stage" "$base/current"
 cat > "$work/bin/date" <<'SH'
 #!/bin/sh
 exec /usr/bin/date -d '2026-12-07 16:05:00 UTC' "$@"
@@ -251,7 +262,7 @@ remaining = {int(f.read_text()) for f in Path(sys.argv[1]).glob("*T*Z*.sqlite")}
 assert remaining == set(range(50, 99))
 PY
 seed 100 200
-backup pre-deploy "$first/novel-editor-sync"
+backup pre-deploy "$stage/novel-editor-sync"
 test "$(count)" -eq 52
 test "$(cat "$backups/pre-deploy-20261208_0005.sqlite")" = second
 if test "$has_link" = yes; then test -L "$backups/link.sqlite"; fi

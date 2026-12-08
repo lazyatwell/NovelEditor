@@ -4,7 +4,7 @@
 
 ## 客户端版本与手动发布
 
-书架显示 `v构建号 · YYMMDD_HHmm`。构建号决定新旧，时间戳取发布编号时的 UTC+8 时间。相同代码隔天重打包仍沿用原号。公共代码一起变更时，各端共享新号。仅平台适配有变更时，为受影响的平台单独加号；同一分钟的多个版本也能区分。
+书架显示 `v正式版本号 · YYMMDD_HHmm`，例如 `v0.2.5 · 261208_2042`。定版时从 `nsh.json` 读取正式版本并记录到对应平台，时间戳使用 UTC+8。产品版本升级时同步修改 `nsh.json` 和 `package.json` 的 `version`。更新检查和 Android 覆盖安装继续使用递增的内部构建号，因此同一正式版本内的修订也能被已安装的客户端发现。相同源码重复打包沿用原记录。
 
 在 Windows 运行以下命令，沿用项目已有的服务域名和 Android 签名配置。
 
@@ -20,27 +20,27 @@ npm.cmd run release:sync
 安装支持更新的服务后，通过 SFTP 打开服务账号的 `~/.local/share/novel-editor-sync/updates/`。本地 `dist/updates/` 与该目录层级相同。以下为本轮版本。
 
 ```text
-web/23-261208_2015/index.html       同目录含 app/、host.js、nsh.json、release.json
-windows/22-261208_2015/NovelEditor-Windows-x64.zip
-android/21-261208_2002/NovelEditor.apk
+web/25-261208_2042/index.html       同目录含 app/、host.js、nsh.json、release.json
+windows/24-261208_2042/NovelEditor-Windows-x64.zip
+android/24-261208_2042/NovelEditor.apk
 ```
 
-1. 选择要发布的平台，在服务器对应平台目录中将本地新版本目录上传为 `.incoming-<构建号>-<时间戳>`。Web 上传该版本的整个站点目录。
-2. 上传结束后，在同一目录将其改名为该端的 `<构建号>-<时间戳>`。服务在下一次请求时发现新包，支持分别发布各端。更新目录独立于服务安装目录，升级服务时保留。
-3. 请求 `GET /v1/updates/web`、`/v1/updates/windows` 或 `/v1/updates/android` 核对结果。接口返回本端最新的 `build`、`stamp`，无发布包返回 `null`。首页与 Web 发现接口共同选用上传站点和服务自带站点中构建号最高的一版。ZIP 和 APK 支持续传。
+1. 将对应平台的整个版本目录上传为 `.incoming-<构建号>-<时间戳>`。Windows 和 Android 的目录含安装包及同级 `release.json`，Web 上传完整站点。
+2. 上传完成后，在同一平台目录中将其改名为 `<构建号>-<时间戳>`。服务随即可以发现新包，服务器的 `novel-editor-updates.path` 会自动触发历史版本清理，单端发布同样生效。
+3. 请求 `GET /v1/updates/web`、`/v1/updates/windows` 或 `/v1/updates/android` 核对结果。新包返回 `version`、`build` 和 `stamp`，早期无版本清单的包仍可按构建号发现，无发布包时返回 `null`。首页与 Web 发现接口共同选用上传站点和服务自带站点中最新的一版。
 
-只发 Android 且需要部署服务端时，先以 `--target android` 定版并单独打包 Android，将 APK 放入对应的 Android 版本目录。构建服务时用 `node scripts/build-sync.mjs release --reuse-web-archive <当前服务对应的旧归档>` 复用现有网页。旧归档旁需有同名 `.sha256`。部署前核对新旧服务清单内的全部 `web/` 文件摘要。服务通过健康检查后，再将 Android 暂存目录改名发布，核对三个更新接口、首页摘要和公网 APK 摘要。[Android 单端发布记录](curr_update.md#三套主题与-android-单端发布)
+只发一端时，以 `node scripts/client-versions.mjs --target android` 定版，再用 `node scripts/build-sync.mjs updates android` 生成该端的完整上传目录，两处参数也支持 `web`、`windows`。同时升级服务且要复用现有网页时，运行 `node scripts/build-sync.mjs release --reuse-web-archive <当前服务对应的旧归档>`。旧归档旁需有同名 `.sha256`。[Android 单端发布记录](curr_update.md#三套主题与-android-单端发布)
 
-Web 用户刷新首页即可打开当前站点。Windows 和 Android 用户可在服务域名下打开以下路径，支持版本检查的旧客户端也可通过书架「发现新版本」获取本端更新。已安装 Android build 21 的设备沿用同一构建号。
+Web 用户可以刷新首页。Windows 和 Android 可在书架上点击版本号旁的红点获取对应安装包，旧客户端仍可使用原有的文字按钮。本轮原生包的服务路径如下。
 
 ```text
-/v1/updates/windows/22-261208_2015/NovelEditor-Windows-x64.zip
-/v1/updates/android/21-261208_2002/NovelEditor.apk
+/v1/updates/windows/24-261208_2042/NovelEditor-Windows-x64.zip
+/v1/updates/android/24-261208_2042/NovelEditor.apk
 ```
 
-本轮同号重发 Android 时，核对了原包摘要、新包签名和上传件摘要，再在同一文件系统原子替换 APK。公网健康及版本接口通过后，在部署锁内删除了 `updates/<平台>/` 中的旧版本及 `releases/` 中已停用的服务版本。`current` 指向运行版本，`data/` 和 `backups/` 保存业务数据库及备份。[发布与清理记录](curr_update.md#三端发布与服务器历史版本清理)
+完整部署在 HTTPS 健康检查和服务配置成功后，持部署锁清除三端过期的完整发布目录，以及 `releases/` 中已被取代的服务版本。单独上传客户端时，目录监听器使用同一把锁和版本判断规则。每个平台保留当前发布，暂存目录留给上传者。数据库和备份使用各自的保留规则。可运行 `systemctl --user status novel-editor-updates.path` 查看监听状态。[本轮发布记录](curr_update.md#正式版本号更新红点与自动清理)
 
-本机运行 Go 服务时用 `-web` 指定站点，用 `-updates` 指定上传目录，后者默认是工作目录下的 `updates/`。单独的 `dev:web` 源码预览没有发布包。可运行 `node scripts/nsh.mjs test tests/ClientUpdates.test.tsx` 验证启动和点击路径。实际 Web 升级验证先运行 `npm.cmd run build:sync` 和 `npm.cmd run package:updates`，设置下文的 Playwright 环境后运行 `node tests/test-client-updates.mjs`。
+本机运行 Go 服务时用 `-web` 指定站点，用 `-updates` 指定上传目录，后者默认是工作目录下的 `updates/`。可运行 `node scripts/nsh.mjs test tests/ClientUpdates.test.tsx` 验证启动和点击路径。实际 Web 升级验证先运行 `npm.cmd run build:sync` 和 `npm.cmd run package:updates`，设置下文的 Playwright 环境后运行 `node tests/test-client-updates.mjs`。仅验证版本发现、清理与保稿刷新时，可加 `--skip-downloads`。
 
 ## 既有开发记录
 
@@ -52,7 +52,7 @@ Web 用户刷新首页即可打开当前站点。Windows 和 Android 用户可�
 
 ## 账号与同步服务开发环境
 
-当前线上版本为 0.2.5。Linux 服务归档自带 Web build 23，Windows x64 为 build 22，Android arm64 为 build 21。[Web 站点目录](../dist/updates/web/23-261208_2015/) · [Windows x64 便携包](../dist/windows/0.2.5-build22/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build21/NovelEditor.apk) · [Linux amd64 服务](../dist/sync/0.2.5-build23/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build23/novel-editor-sync-linux-amd64.tar.gz.sha256)
+当前三端线上版本为 **v0.2.5**。Linux 服务自带 Web build 25，Windows x64 和 Android arm64 均为 build 24。[Web 站点目录](../dist/updates/web/25-261208_2042/) · [Windows x64 便携包](../dist/windows/0.2.5-build24/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build24/NovelEditor.apk) · [Linux amd64 服务](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz.sha256)
 
 Windows 使用 Go、Node 24 和 NSH。先在项目根目录复制 `.env.example` 为 `.env`，设置实际域名及端口。原生构建读取这份配置，Web 连接本页的来源。模板可供公开构建，真实配置受 Git 忽略。`SYNC_ORIGIN_IP` 和 `DEPLOY_SSH_TARGET` 是可选的本地诊断、传包信息。Linux 发布包只携带模板。分发原生包前应核对其中配置的目标地址。
 

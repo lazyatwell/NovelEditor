@@ -166,8 +166,8 @@ export function StatusIndicator(props: { id: string; label: string; complete: bo
 
 export function UpdateBadge(props: { hint: string; busy: boolean; onPress: () => void }) {
   return <Button testID="available-update" accessibilityLabel={'发现新版本，' + props.hint}
-    disabled={props.busy} onPress={props.onPress} hitSlop={{ top: 12, bottom: 12 }}
-    class="rounded-md border border-transparent bg-accent px-1.5 py-1 hover:bg-muted focus-visible:border-ring active:opacity-60 disabled:opacity-50">
-    <Text class="text-xs font-medium text-accent-foreground">发现新版本</Text>
+    disabled={props.busy} onPress={props.onPress}
+    class="h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-transparent hover:bg-muted focus-visible:border-ring active:opacity-60 disabled:opacity-50 md:h-8 md:w-8">
+    <View testID="update-dot" accessible={false} class="h-2 w-2 rounded-full bg-status-pending" />
   </Button>;
 }

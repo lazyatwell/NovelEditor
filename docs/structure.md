@@ -4,18 +4,20 @@
 
 所有测试源码统一放在 `tests/`，包括新增用例、测试入口、夹具、浏览器验证脚本和平台专用测试工程。运行生成的截图、日志与验收报告保存在 `test-results/`。测试命令见[开发指南](dev.md#开发命令)。
 
-`dist/updates/<平台>/<构建号>-<时间戳>/` 保存可上传的客户端产物。`test-results/updates/` 保存各次发布的校验清单、线上版本和清理结果。Android build 21 的标准产物为本次重建包，同目录的 `20261208-2010/` 保存首次发布的签名包。[产物入口](dev.md#账号与同步服务开发环境) · [本轮清理记录](../test-results/updates/deploy-20261208-web23-win22-android21/cleaned.json)
+`dist/updates/<平台>/<构建号>-<时间戳>/` 保存可上传的客户端产物，每端的 `release.json` 记录正式版本号、构建号和东八区时间。`test-results/updates/` 保存各次发布的校验清单、线上版本和清理结果。[产物入口](dev.md#账号与同步服务开发环境) · [本轮发布记录](curr_update.md#正式版本号更新红点与自动清理)
 
 ```text
 README.md                       项目简介、文档导航和本地产物入口
 AGENTS.md                       测试文件位置与文档同步维护约定
 .env.example / .env             公开配置模板 / Git 忽略的实际配置
-deploy.sh                       重复部署预检、暂停定时器、停旧服务和备份、域名证书切换与回滚
+deploy.sh                       停服务备份、切换与回滚；成功部署后清除过期客户端和旧服务版本
 scripts/sync-config.mjs         读取环境配置，生成原生构建入口及精确主机许可
 scripts/client-versions.mjs     根据公共源码与适配层指纹分配构建号和东八区时间戳，支持仅为指定平台定版
-lib/client-versions.ts          随源码保存的三端构建号、发布时间戳和源文件指纹
+lib/client-versions.ts          随源码保存的各端正式版本号、构建号、发布时间戳和源文件指纹
 lib/updates.ts                  每次启动一次的延迟检查、版本比较、原生下载与 Web 刷新
-server/updates.go               扫描手工发布目录，提供按平台发现、原生下载和按版本读取的 Web 资源
+server/updates.go               按平台发现、按版本提供资源；prune-updates 用相同规则清理过期包
+server/deploy/novel-editor-updates.path     监听三个平台的发布目录
+server/deploy/novel-editor-updates.service  在部署锁内运行客户端版本清理
 tests/client-versions.test.ts   相同源码、共享变更、单端差异、跨日和同分钟的版本分配
 tests/ClientUpdates.test.tsx    三端更新操作、单次检查、异常响应和保存失败回归
 tests/ClientUpdateLayout.test.tsx  Windows 原生书架版本与徽标的明暗渲染

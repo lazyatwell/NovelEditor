@@ -74,19 +74,24 @@ if (mode === 'local') {
   run('tar.exe', ['-a', '-cf', archive, '-C', folder, '.']);
   console.log(archive);
 } else if (mode === 'updates') {
-  const upload = target => {
-    const { build, stamp } = checkedVersion(target);
-    const dir = join(dist, 'updates', target, build + '-' + stamp);
-    mkdirSync(dir, { recursive: true });
-    return dir;
-  };
-  run(process.execPath, ['scripts/build-sync.mjs', 'windows']);
-  const zip = 'NovelEditor-Windows-x64.zip';
-  cpSync(join(dist, 'windows', release('windows'), zip), join(upload('windows'), zip));
-  const apk = join(dist, 'android', release('android'));
-  run(process.execPath, ['scripts/package-android.mjs', '--name', 'NovelEditor', '--out', apk, '--abi', 'arm64-v8a']);
-  cpSync(join(apk, 'NovelEditor.apk'), join(upload('android'), 'NovelEditor.apk'));
-  await buildWeb(false, upload('web'));
+  const selected = process.argv[3];
+  const targets = ['windows', 'android', 'web'];
+  if (selected && !targets.includes(selected)) throw new Error('未知发布平台：' + selected);
+  for (const target of selected ? [selected] : targets) {
+    const { version, build, stamp } = checkedVersion(target);
+    const upload = join(dist, 'updates', target, build + '-' + stamp);
+    if (target === 'web') {
+      await buildWeb(false, upload);
+      continue;
+    }
+    const out = join(dist, target, version + '-build' + build);
+    const file = target === 'android' ? 'NovelEditor.apk' : 'NovelEditor-Windows-x64.zip';
+    if (target === 'windows') run(process.execPath, ['scripts/build-sync.mjs', 'windows']);
+    else run(process.execPath, ['scripts/package-android.mjs', '--name', 'NovelEditor', '--out', out, '--abi', 'arm64-v8a']);
+    mkdirSync(upload, { recursive: true });
+    cpSync(join(out, file), join(upload, file));
+    writeFileSync(join(upload, 'release.json'), JSON.stringify({ version, build, stamp }) + '\n');
+  }
   console.log(join(dist, 'updates'));
 } else if (mode === 'release') {
   const [, , , option, previousArchive] = process.argv;

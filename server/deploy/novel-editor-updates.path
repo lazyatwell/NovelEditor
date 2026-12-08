@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for Novel Editor client publications
+
+[Path]
+PathChanged=%h/.local/share/novel-editor-sync/updates/web
+PathChanged=%h/.local/share/novel-editor-sync/updates/windows
+PathChanged=%h/.local/share/novel-editor-sync/updates/android
+
+[Install]
+WantedBy=default.target

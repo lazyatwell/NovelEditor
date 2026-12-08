@@ -2,6 +2,12 @@
 
 本指南对应本仓库的 **NSH v0.5.1、Node.js 24.22.3、Windows PowerShell**。目标是生成可安装的 APK；不包含 Google Play 的 AAB / 上架流程。命令均在项目根目录执行。
 
+## 2026-12-08 正式版本号与更新红点
+
+20:51（UTC+8）发布 Android arm64 APK，书架显示 `v0.2.5 · 261208_2042`，版本号旁有红点时可点击更新。本包的 `versionName` 为 `0.2.5`、`versionCode` 为 `24`，应用标识为 `app.noveleditor.shimo`。APK 共 49,312,423 字节，SHA-256 为 `a09ad35f7ba98ef53b9d0eee900adee56c09b29e167ce6a532a26ef144900c14`。[本轮 APK](../dist/android/0.2.5-build24/NovelEditor.apk) · [发布清单](../dist/updates/android/24-261208_2042/release.json)
+
+已核对 arm64-v8a、v2/v3 签名、与 build 21 相同的签名证书及 16 KB 对齐。生产更新接口已发布 build 24，旧 Android 包由目录监听自动清除。本轮按要求跳过下载，真机覆盖安装和红点触控待验。[三端部署验收](curr_update.md#正式版本号更新红点与自动清理)
+
 ## 2026-12-08 三端发布重建包
 
 20:24（UTC+8）发布的 Android arm64 APK 为 **0.2.5 / build 21**。Android 源码指纹与首发一致，书架继续显示 `v21 · 261208_2002`。此次重新打包并沿用原签名证书。服务器版本接口返回 build 21，已安装同号版本的设备不会出现新版提示。[当前 APK](../dist/android/0.2.5-build21/NovelEditor.apk) · [三端发布记录](curr_update.md#三端发布与服务器历史版本清理)

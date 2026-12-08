@@ -68,7 +68,7 @@ with tarfile.open(archive, "r:gz") as release:
     files = {m.name.removeprefix("./"): m for m in release if m.isfile()}
     if clients:
         assert json.load(release.extractfile(files["web/release.json"])) == {
-            key: clients["web"][key] for key in ("build", "stamp")
+            key: clients["web"][key] for key in ("version", "build", "stamp")
         }
     assert {"deploy.sh", ".env.example", "SHA256SUMS", "novel-editor-sync"} <= files.keys()
     html = release.extractfile(files["web/index.html"]).read().decode()
@@ -102,6 +102,10 @@ for target, filename, folder in [("windows", "NovelEditor-Windows-x64.zip", "nsh
         if clients:
             assert capabilities["openUrl"]["schemes"] == ["https"]
             assert clients[target]["stamp"].encode() in native.read(names[folder + "/bundle.nshc"])
+            info = clients[target]
+            marker = ROOT / "dist/updates" / target / f"{info['build']}-{info['stamp']}" / "release.json"
+            assert json.loads(marker.read_text()) == {k: info[k] for k in ("version", "build", "stamp")}
+            assert info["version"] == version["version"]
         hostname = native_config["SYNC_DOMAIN"].lower()
         port = int(native_config["SYNC_PORT"])
         origin = "https://" + hostname + (f":{port}" if port != 443 else "")

@@ -7,7 +7,7 @@ type Release = { build: number; stamp: string };
 const os = platform.os;
 const target = os === 'web' || os === 'windows' || os === 'android' ? os : null;
 const local = target && clientVersions[target];
-export const versionLabel = local ? `v${local.build} · ${local.stamp}` : '';
+export const versionLabel = local ? `v${local.version} · ${local.stamp}` : '';
 export const updateHint = target === 'web' ? '保存并刷新页面' : '下载此设备的更新包';
 export const availableUpdate = signal<Release | null>(null);
 export const openingUpdate = signal(false);

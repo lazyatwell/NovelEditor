@@ -161,7 +161,7 @@ function WorkspaceContent(props: { editing: boolean; openEditor: () => void; ope
         }}</Each></View></If>
         <View class="flex-1" />
         <View class="shrink-0 px-3 py-4 gap-2"><Action id="history" label="◷ 历史记录" onPress={() => open('history')} /><Action id="import" label="↓ 导入作品" onPress={() => { importText.set(''); open('import'); }} /><Rule /><Text class="text-[11px] text-muted-foreground mt-2">本机保存 · 随时备份</Text>
-          <View class="-mr-3 flex-row flex-wrap items-center gap-1">
+          <View class="-mr-3 min-h-12 flex-row flex-wrap items-center md:min-h-8">
             <Text testID="client-version" class="text-xs text-muted-foreground">{versionLabel}</Text>
             <If when={availableUpdate()}><UpdateBadge hint={updateHint} busy={openingUpdate()} onPress={() => {
               void openUpdate(() => { flushEditor(); return store.flushSave(); }).catch(e => store.notify(e instanceof Error ? e.message : String(e)));
