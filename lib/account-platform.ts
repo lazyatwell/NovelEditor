@@ -75,18 +75,23 @@ export const contentHash = (text: string): Promise<string> =>
 export function transport(token = ''): RequestApi {
   return async (path, method = 'GET', body) => {
     if (!path.startsWith('/v1/')) throw new Error('同步请求路径无效');
+    // Match the server's response window for transfers, including reading the body.
+    const syncing = path.startsWith('/v1/sync/') || path.startsWith('/v1/blocks/');
+    const timeout = syncing ? 90000 : 30000;
+    const timeoutMessage = syncing ? '同步超时，将自动重试' : '请求超时，请稍后重试';
     let status: number, text: string;
     if (platform.os === 'web') {
       const result = (await host.call(
         'account.request',
-        { path, method, body, token },
-        { timeout: 35000 },
+        { path, method, body, token, timeout, timeoutMessage },
+        { timeout: timeout + 5000 },
       )) as { status: number; text: string };
       status = result.status;
       text = result.text;
     } else {
-      const controller = new AbortController(),
-        timer = setTimeout(() => controller.abort(), 30000);
+      const controller = new AbortController();
+      const expired = new Error(timeoutMessage);
+      const timer = setTimeout(() => controller.abort(expired), timeout);
       try {
         const result = await fetch(nativeAccountOrigin() + path, {
           method,
@@ -100,6 +105,9 @@ export function transport(token = ''): RequestApi {
         });
         status = result.status;
         text = await result.text();
+      } catch (error) {
+        if (controller.signal.aborted) throw expired;
+        throw error;
       } finally {
         clearTimeout(timer);
       }

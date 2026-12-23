@@ -36,6 +36,7 @@ function WorkspaceContent(props: { editing: boolean; openEditor: () => void; ope
   const commentText = signal('');
   const selected = signal<ReturnType<typeof selectedQuote>>(null);
   const importText = signal('');
+  const loadedBackup = signal<{ source: '文件' | '剪贴板'; text: string } | null>(null);
   const includeComments = signal(true);
   const side = signal<'books' | 'chapters' | 'notes' | 'none'>('none');
   const choosingSection = signal(false);
@@ -43,6 +44,7 @@ function WorkspaceContent(props: { editing: boolean; openEditor: () => void; ope
   effect(() => { if (props.directoryRequest() && !props.editing) untracked(() => { choosingSection.set(false); side.set('chapters'); search.set(''); }); });
   const busy = signal(false);
   const error = signal('');
+  const clearImport = () => { importText.set(''); loadedBackup.set(null); error.set(''); };
   let operation = 0;
   const wide = () => windowSize().width >= 1100;
   const desktop = () => windowSize().width >= 820;
@@ -74,8 +76,10 @@ function WorkspaceContent(props: { editing: boolean; openEditor: () => void; ope
     finally { if (ticket === operation) busy.set(false); }
   };
   const close = () => {
+    const importing = modal() === 'import';
     if (modal() === 'delete-book') { revealed.set(''); deletingBook.set(null); side.set('books'); }
     operation++; busy.set(false); error.set(''); modal.set('none');
+    if (importing) clearImport();
   };
   const saveCharacter = () => {
     try {
@@ -89,13 +93,26 @@ function WorkspaceContent(props: { editing: boolean; openEditor: () => void; ope
       else { store.addIdea(ideaTitle()); store.dismissResume(); revealed.set(''); close(); props.openEditor(); }
     } catch (e) { error.set(e instanceof Error ? e.message : String(e)); }
   };
-  const pasteBackup = async () => {
+  const readBackup = async (source: '文件' | '剪贴板') => {
+    const ticket = operation;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const text = await Promise.race([Clipboard.readText(), new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error('剪贴板读取未完成。也可以点击下方文本框，使用系统粘贴，或选择备份文件。')), 8000);
+      const text = source === '文件' ? await openBackup() : await Promise.race([Clipboard.readText(), new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('剪贴板读取未完成，请使用系统粘贴或选择备份文件。')), 8000);
       })]);
-      if (modal() === 'import') importText.set(text);
+      if (ticket !== operation || modal() !== 'import' || text === null) return;
+      if (!text.trim()) throw new Error('没有读取到备份内容，请重新选择文件或粘贴完整备份。');
+      // Keep files and long clipboard payloads out of native text layout and IME edits.
+      if (source === '文件' || text.length > 64 * 1024) {
+        loadedBackup.set({ source, text });
+        importText.set('');
+      } else {
+        importText.set(text);
+        loadedBackup.set(null);
+      }
+    } catch (e) {
+      if (ticket === operation) loadedBackup.set(null);
+      throw e;
     } finally { if (timer) clearTimeout(timer); }
   };
   const download = async () => {
@@ -160,7 +177,7 @@ function WorkspaceContent(props: { editing: boolean; openEditor: () => void; ope
           </Button>;
         }}</Each></View></If>
         <View class="flex-1" />
-        <View class="shrink-0 px-3 py-4 gap-2"><Action id="history" label="◷ 历史记录" onPress={() => open('history')} /><Action id="import" label="↓ 导入作品" onPress={() => { importText.set(''); open('import'); }} /><Rule /><Text class="text-[11px] text-muted-foreground mt-2">本机保存 · 随时备份</Text>
+        <View class="shrink-0 px-3 py-4 gap-2"><Action id="history" label="◷ 历史记录" onPress={() => open('history')} /><Action id="import" label="↓ 导入作品" onPress={() => open('import')} /><Rule /><Text class="text-[11px] text-muted-foreground mt-2">本机保存 · 随时备份</Text>
           <View class="-mr-3 min-h-12 flex-row flex-wrap items-center md:min-h-8">
             <Text testID="client-version" class="text-xs text-muted-foreground">{versionLabel}</Text>
             <If when={availableUpdate()}><UpdateBadge hint={updateHint} busy={openingUpdate()} onPress={() => {
@@ -270,7 +287,24 @@ function WorkspaceContent(props: { editing: boolean; openEditor: () => void; ope
           <If when={modal() === 'comment'}><Text class="text-sm text-muted-foreground">{selected()?.quote}</Text><Field id="comment-text" value={commentText()} onChange={(value) => commentText.set(value)} placeholder="写下批注……" multiline /><Action label="保存批注" primary disabled={!commentText().trim()} onPress={() => { const selection = selected()!; const commentId = id(); markComment(commentId, selection.anchor, selection.head); store.addComment({ id: commentId, quote: selection.quote, text: commentText().trim(), createdAt: now() }); modal.set('none'); }} /></If>
           <If when={modal() === 'delete' && chapter()}><Text class="text-sm text-muted-foreground">删除「{chapterLabel(book(), chapter())}」后，后续章节会重新编号。非空正文或含副标题、备注、批注的章节，删除前会保留正文历史；纯空白章直接删除。</Text><Action label="确认删除章节" primary disabled={!chapter()} onPress={() => { modal.set('none'); store.deleteChapter(); side.set('chapters'); }} /></If>
           <If when={modal() === 'export'}><Text class="text-sm text-muted-foreground leading-6">导出当前分区为 HTML 文档，保留文字格式，可用浏览器或 Word 打开。备份包包含所有作品、批注、历史记录、主题与写作位置。</Text><Action label={includeComments() ? '☑ 导出文档包含批注' : '☐ 导出文档包含批注'} onPress={() => includeComments.update((value) => !value)} /><Action id="download-document" label="下载当前分区文档" primary disabled={busy() || !hasBook()} onPress={() => { void attempt(() => download()); }} /><Rule /><Action id="download-backup" label="下载完整备份 (.json)" disabled={busy()} onPress={() => { void attempt(async () => { const path = await saveFile('novel-editor-backup.json', backup(store.workspace()), 'application/json'); if (path !== null) store.notify(`备份已导出：${path}`); }); }} /><Action label="复制完整备份" disabled={busy()} onPress={() => { void attempt(async () => { await Clipboard.writeText(backup(store.workspace())); store.notify('完整备份已复制，可在另一设备粘贴导入。'); }); }} /></If>
-          <If when={modal() === 'import'}><Text class="text-sm text-muted-foreground leading-6">导入 Novel Editor 的 JSON 备份。导入作品将加入书架，原有作品保留，并应用备份中的主题与写作位置。</Text><View class="flex-row gap-2"><Action id="choose-backup" label="选择备份文件" onPress={() => { void attempt(async () => { const text = await openBackup(); if (text !== null) importText.set(text); }); }} /><Action label="粘贴备份" onPress={() => { void attempt(pasteBackup); }} /></View><Field id="import-content" height={120} value={importText()} onChange={(value) => importText.set(value)} placeholder="在此粘贴 JSON 备份内容" multiline /><Action id="confirm-import" label="校验并导入" primary disabled={!importText().trim() || busy()} onPress={() => { void attempt(async () => { store.importWorkspace(importText()); choosingSection.set(false); modal.set('none'); side.set('none'); }); }} /></If>
+          <If when={modal() === 'import'}>
+            <Text class="text-sm text-muted-foreground leading-6">导入 Novel Editor 的 JSON 备份。导入作品将加入书架，原有作品保留，并应用备份中的主题与写作位置。</Text>
+            <View class="flex-row gap-2">
+              <Action id="choose-backup" label="选择备份文件" disabled={busy()} onPress={() => { void attempt(() => readBackup('文件')); }} />
+              <Action label="粘贴备份" disabled={busy()} onPress={() => { void attempt(() => readBackup('剪贴板')); }} />
+            </View>
+            <If when={loadedBackup()}>
+              <View class="flex-row items-center gap-2">
+                <Text testID="import-source" class="flex-1 text-sm text-foreground">已从{loadedBackup()?.source}读取{error() ? '' : '，等待校验'}</Text>
+                <Action label="改用文本" onPress={clearImport} disabled={busy()} />
+              </View>
+            </If>
+            <If when={!loadedBackup()}><Field id="import-content" height={120} value={importText()} onChange={(value) => importText.set(value)} placeholder="在此粘贴 JSON 备份内容" multiline /></If>
+            <Action id="confirm-import" label="校验并导入" primary disabled={busy() || (!loadedBackup() && !importText().trim())} onPress={() => { void attempt(async () => {
+              store.importWorkspace(loadedBackup()?.text ?? importText());
+              choosingSection.set(false); close(); side.set('none');
+            }); }} />
+          </If>
           <If when={modal() === 'history'}><HistoryRecords includeComments={includeComments()} attempt={attempt} onRestore={() => { choosingSection.set(false); close(); side.set('none'); }} /></If>
           <If when={error()}><Text testID="dialog-error" class="text-sm text-destructive leading-6">{error()}</Text></If>
           <If when={busy()}><Text class="text-xs text-muted-foreground">正在处理…</Text></If>

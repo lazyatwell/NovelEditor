@@ -1,5 +1,6 @@
 import { expect, open, test } from 'nsh/test';
 import { initialWorkspace, STORAGE_KEY } from '../lib/model.ts';
+import { androidFiles } from './android-files-fixture.ts';
 
 test('Android distinguishes local saves from cloud confirmation and restores the account offline', async () => {
   const user = 'a'.repeat(32),
@@ -16,38 +17,16 @@ test('Android distinguishes local saves from cloud confirmation and restores the
         if (data.operation === 'clear') credential = null;
         return data.operation === 'read' ? credential : null;
       },
-      'workspace.file': (request: unknown) => {
-        const data = request as { scope: string; operation: string; name: string; to: string; text: string };
-        if (data.scope !== user) throw new Error('account file scope');
-        switch (data.operation) {
-          case 'mkdir':
-            return null;
-          case 'list':
-            return [...files.keys()];
-          case 'read':
-            return files.get(data.name) ?? null;
-          case 'write':
-            files.set(data.name, data.text);
-            return null;
-          case 'rename':
-            files.set(data.to, files.get(data.name)!);
-            files.delete(data.name);
-            return null;
-          case 'remove':
-            files.delete(data.name);
-            return null;
-          default:
-            throw new Error('unexpected file operation');
-        }
-      },
+      'workspace.file': androidFiles(files, user),
     },
   };
   const base = 'https://sync.example.com:8443';
   const epoch = 'e'.repeat(32), blocks = new Map<string, string>();
   const changes = new Map<string, { key: string; blocks: string[] | null; rev: number; at: number }>();
-  let rev = 0, offlinePushes = 0, online = true;
+  let rev = 0, offlinePushes = 0, online = true, pulls = 0;
   const app = await open('./TestApp.tsx', {
     platform: 'android',
+    clock: {},
     safeArea: { top: 40, bottom: 16, left: 0, right: 0 },
     storage: { [STORAGE_KEY]: JSON.stringify(guest) },
     host,
@@ -64,9 +43,10 @@ test('Android distinguishes local saves from cloud confirmation and restores the
           device: form.device,
         } };
       },
-      ['GET ' + base + '/v1/sync/bootstrap*']: {
+      ['GET ' + base + '/v1/sync/bootstrap*']: () => ({
+        delay: ++pulls === 1 ? 100000 : 35000,
         body: { epoch, through: 0, cursor: 0, nextKey: '', changes: [] },
-      },
+      }),
       ['POST ' + base + '/v1/blocks/missing']: request => ({
         body: JSON.parse(request.body!).hashes.filter((hash: string) => !blocks.has(hash)),
       }),
@@ -103,6 +83,20 @@ test('Android distinguishes local saves from cloud confirmation and restores the
   await app.waitUntil(() => app.requests().some(r => r.url.includes('/v1/sync/bootstrap')));
   await app.press('id:account');
   await app.waitFor('label:同步云端');
+  expect(app.shows('id:sync-spinner')).toBe(true);
+  await app.clock!.fastForward(35000);
+  expect(app.texts()).toContain('正在同步');
+  expect(app.shows('id:sync-spinner')).toBe(true);
+  await app.clock!.fastForward(55000);
+  expect(app.texts()).toContain('待同步 · 同步超时，将自动重试');
+  expect(app.shows('id:sync-spinner')).toBe(false);
+  expect(credential !== null).toBe(true);
+  await app.waitUntil(() => pulls === 2);
+  expect(app.shows('id:sync-spinner')).toBe(true);
+  await app.clock!.fastForward(35000);
+  await app.waitUntil(() => app.texts().some(text => text.startsWith('已同步')));
+  expect(app.shows('id:sync-spinner')).toBe(false);
+  expect(pulls).toBe(2);
   await app.press('id:bind-guest');
   await app.press('label:隔离的访客作品');
   await app.press('id:bind-confirm');

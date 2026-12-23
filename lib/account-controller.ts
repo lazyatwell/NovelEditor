@@ -99,6 +99,7 @@ const bookEqual = (a: Book, b: Book) =>
 export function createAccountController(hooks: Hooks) {
   const username = signal(''),
     status = signal('本机书架'),
+    syncing = signal(false),
     synced = signal(false),
     busy = signal(false),
     expired = signal(false);
@@ -141,6 +142,7 @@ export function createAccountController(hooks: Hooks) {
   }
   function activate({ account: a, workspace }: Awaited<ReturnType<typeof open>>) {
     active = a;
+    syncing.set(false);
     synced.set(false);
     username.set(a.session.username);
     expired.set(false);
@@ -244,6 +246,7 @@ export function createAccountController(hooks: Hooks) {
       await a.serial;
       await writeSession(null, a.session.session);
       active = null;
+      syncing.set(false);
       synced.set(false);
       username.set('');
       expired.set(false);
@@ -368,7 +371,7 @@ export function createAccountController(hooks: Hooks) {
     if (a.sync) return a.sync;
     if (timer) clearTimeout(timer);
     a.sync = (async () => {
-      status.set('正在同步');
+      syncing.set(true);
       try {
         for (let i = 0; i < 3; i++) if (!(await round(a))) break;
         check(a);
@@ -402,6 +405,7 @@ export function createAccountController(hooks: Hooks) {
         }
       } finally {
         a.sync = undefined;
+        if (active === a) syncing.set(false);
       }
     })();
     return a.sync;
@@ -535,6 +539,7 @@ export function createAccountController(hooks: Hooks) {
   return {
     username,
     status,
+    syncing: () => syncing() && !expired(),
     synced: () => synced() && !expired(),
     markChanged: () => synced.set(false),
     busy,

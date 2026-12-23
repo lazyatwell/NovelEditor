@@ -148,10 +148,18 @@ export function createHost(playerOrId = 'app.noveleditor.shimo') {
       if (name === 'account.request') {
         const url = new URL(args.path, location.origin);
         if (!args.path.startsWith('/v1/') || url.origin !== location.origin || !url.pathname.startsWith('/v1/')) throw new Error('同步请求地址无效');
-        const response = await fetch(url, { method: args.method, body: args.body ?? undefined, credentials: 'omit', redirect: 'error', cache: 'no-store',
-          signal: AbortSignal.timeout(30000), headers: { 'Content-Type': args.method === 'PUT' ? 'text/plain;charset=utf-8' : 'application/json',
-            ...(args.token ? { Authorization: 'Bearer ' + args.token } : {}) } });
-        return { status: response.status, text: await response.text() };
+        const controller = new AbortController();
+        const expired = new Error(args.timeoutMessage || '请求超时，请稍后重试');
+        const timer = setTimeout(() => controller.abort(expired), args.timeout ?? 30000);
+        try {
+          const response = await fetch(url, { method: args.method, body: args.body ?? undefined, credentials: 'omit', redirect: 'error', cache: 'no-store',
+            signal: controller.signal, headers: { 'Content-Type': args.method === 'PUT' ? 'text/plain;charset=utf-8' : 'application/json',
+              ...(args.token ? { Authorization: 'Bearer ' + args.token } : {}) } });
+          return { status: response.status, text: await response.text() };
+        } catch (error) {
+          if (controller.signal.aborted) throw expired;
+          throw error;
+        } finally { clearTimeout(timer); }
       }
       if (name === 'workspace.read') return workspace.read();
       if (name === 'workspace.write') return workspace.write(args?.text);

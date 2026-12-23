@@ -1,6 +1,6 @@
 # 项目结构
 
-以下路径均相对项目根目录。最近更新于 2026-12-08。
+以下路径均相对项目根目录。最近更新于 2026-12-23。
 
 所有测试源码统一放在 `tests/`，包括新增用例、测试入口、夹具、浏览器验证脚本和平台专用测试工程。运行生成的截图、日志与验收报告保存在 `test-results/`。测试命令见[开发指南](dev.md#开发命令)。
 
@@ -32,8 +32,8 @@ tests/test-account-security.mjs 独立 SQLite 中的邀请码、IP 封禁及恢�
 tests/test-deploy.sh            隔离验证部署与回滚、备份跨日命名、同分钟重试和超量批次清理
 tests/test-release-config.py    归档完整性、公开发布包隐私和原生主机许可验证
 App.tsx                         应用入口及加载/恢复错误界面
-pages/Account.tsx               登录、开户、设备列表、首次选书、续写与冲突处理
-lib/account-controller.ts       账号切换、后台同步、当前稿的云端确认状态、持久化草稿与未确认操作、退避和撤销
+pages/Account.tsx               登录、开户、同步进度与结果、设备列表、首次选书、续写与冲突处理
+lib/account-controller.ts       账号切换、同步任务与云端确认状态、持久化草稿与未确认操作、退避和撤销
 lib/account-platform.ts         同源 Web 请求、原生 HTTPS 及设备凭据接口
 lib/sync-model.ts               工作区对象键、拆分/重建、首次拉取及增量合并、冲突副本
 lib/sync-api.ts                 增量/快照分页、分块、SHA-256 校验与幂等提交
@@ -43,11 +43,14 @@ server/deploy/                  用户级 systemd 单元、备份、Certbot DNS 
 scripts/build-sync.mjs          本机 Go 构建、Windows 便携包、Linux 服务归档和三端上传目录，可复用已发布的 Web 文件
 native/android/AccountVault.java Android Keystore 加密的本机会话
 tests/account-native/           独立 Windows QA 程序，验证 DPAPI、摘要及账号目录
-tests/Account*.test.tsx         账号页、Android 宿主桥接、离线保存与同步回执的无界面用例
+tests/Account*.test.tsx         账号页、Android 慢同步、超时重试、离线保存与回执的无界面用例
+tests/android-files-fixture.ts   Android 私有文件桥的内存模拟，检查账号与访客作用域
+tests/BackupImport.test.tsx     Android 大文件、错误与取消、长剪贴板、追加导入和分块回读
+tests/test-mobile-backup.mjs    桌面浏览器下载完整备份及移动视口导入、存储与明暗布局验证
 tests/sync-model.test.ts        基线合并、操作组及复制作品关联 ID 的回归
 tests/sync-service.mjs          独立 SQLite 测试服务和仅限回环的临时端口
 tests/test-account-sync.mjs     多账号、并发、真实大稿、历史和备份恢复集成测试
-tests/test-account-web.mjs      桌面刷新与账号隔离、双浏览器离线冲突、退出与 IndexedDB
+tests/test-account-web.mjs      同步动效和减少动态效果、桌面刷新与账号隔离、双浏览器离线冲突、退出与 IndexedDB
 tests/test-legacy-theme-web.mjs 已发行亮暗版 Web 读取和修改国风书架的兼容回归
 tests/test-mobile-session.mjs   移动账号页安全区与明暗渲染、浏览器重启、长期离线、撤销和重设密码
 tests/measure-web-startup.mjs   测量正式书架的首次显示和刷新，记录 WASM 下载字节与时间
@@ -61,7 +64,7 @@ components/TouchSelection.tsx   手机长按、按帧合并手柄拖选、缓存
 components/SwipeEntry.tsx       作品/人设/待定条目的左滑操作、右滑收起与滑动后点击抑制
 components/HistoryRecords.tsx   当前正文快照与已删除作品正文的预览、导出、恢复
 components/SearchReplace.tsx    搜索面板、定位、高亮、替换事务与全本确认
-components/ui.tsx               通用输入、按钮、书架主题选择器及带圆点的状态文字
+components/ui.tsx               通用输入、按钮、书架主题选择器、加载圆环及带圆点的状态文字
 pages/Workspace.tsx             书架/分区、独立编辑、字数与保存/同步底栏、空目录、清空删除确认及失败重试/导出入口
 lib/model.ts                    文档/条目模型、章节及移动序号规则、快照、备份校验及旧版迁移
 lib/themes.ts                   三个主题的顺序、默认值、名称、语义配色及偏好校验
@@ -86,7 +89,9 @@ native/android/WorkspaceFiles.java  Android 私有分块文件、路径/大小�
 native/android/EditorInputPolicy.java  普通 IME 退格适用范围与 65 ms 最短间隔，可由 JDK 单独测试
 native/android/input-box-methods.java.inc  注入固定 InputBox 的单次退格路由，复用编辑器删除命令
 native/android/runtime-sources.json  固定 NSH Java 源码版本和完整性清单
-scripts/package-android.mjs     校验/编译定制 Java DEX及 APK 打包；--check-native 只验证原生补丁
+scripts/package-android.mjs     定制 DEX、APK 打包与压缩、清单对照、对齐和签名核验；--check-native 只验证原生补丁
+native/android/packaging/OptimizeApk.java  打包机 JDK 工具，设置安装时解压、按库缓存 Zopfli 压缩结果、核验内容，不编入应用
+tests/test-android-apk.py       比较同源签名 APK 文件、清单布尔值、原生库压缩与 ELF 加载段对齐、体积
 web/                            NSH Web 宿主、加密会话、IndexedDB 工作区、文件桥接与书架启动页
 scripts/setup.ps1               本地 Node.js/npm、NSH 升级、Web 组件安装与类型检查
 scripts/dev-env.ps1             当前终端的本地 Node.js/npm、NSH 路径与 npm 缓存

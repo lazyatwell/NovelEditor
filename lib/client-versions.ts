@@ -2,9 +2,9 @@
 export const clientVersions = {
   "web": {
     "version": "0.2.5",
-    "build": 25,
-    "stamp": "261208_2042",
-    "source": "94af58c8a2f4df564420cda0d924bb7defed444694da733095fef0aa17345467/6afc960121476d38489e1cda61928adba8780851b3d55a69513e4ee165405d10"
+    "build": 29,
+    "stamp": "261223_1309",
+    "source": "af6731036ec3ab7010249aed4b5b1d2336918118d6e4d906ff0a233f7e7207b1/46d793c1b2c6f60a767f238ba495420e6b4f42cb4ec7e776939fc1aeee609673"
   },
   "windows": {
     "version": "0.2.5",
@@ -14,8 +14,8 @@ export const clientVersions = {
   },
   "android": {
     "version": "0.2.5",
-    "build": 24,
-    "stamp": "261208_2042",
-    "source": "94af58c8a2f4df564420cda0d924bb7defed444694da733095fef0aa17345467/ad8cb5a4f5f304eb4895a74c36ea253ad3817800d31b068a399dcbd6bfba2ace"
+    "build": 29,
+    "stamp": "261223_1309",
+    "source": "af6731036ec3ab7010249aed4b5b1d2336918118d6e4d906ff0a233f7e7207b1/60eada95dbea5f09859e73423a72bb003f89f8b52493a4fa9434cd5d8b969f7c"
   }
 };

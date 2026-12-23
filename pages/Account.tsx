@@ -1,5 +1,5 @@
 import { Scroll, Text, View, cleanup, keyboardFrame, signal } from 'nsh';
-import { Action, Field, Label, PasswordField, Rule } from '../components/ui.tsx';
+import { Action, Field, Label, PasswordField, Rule, Spinner } from '../components/ui.tsx';
 import { account } from '../store.ts';
 import { saveFile } from '../lib/files.ts';
 
@@ -68,9 +68,12 @@ export function AccountPage(props: { onBack: () => void }) {
       </View>
       <Scroll class="flex-1" keyboardShouldPersistTaps="always">
         <View class="w-full max-w-[600px] self-center px-5 py-6 gap-4">
-          <Text testID="sync-status" class="text-sm text-muted-foreground">
-            {account.status()}
-          </Text>
+          <View class="flex-row items-center gap-2" android={{ accessibilityLiveRegion: 'polite' }} accessibilityState={{ busy: account.syncing() }}>
+            <If when={account.syncing()}><Spinner id="sync-spinner" /></If>
+            <Text testID="sync-status" class="flex-1 text-sm text-muted-foreground">
+              {account.syncing() ? '正在同步' : account.status()}
+            </Text>
+          </View>
           <If when={!account.username() || account.expired()}>
             <View class="flex-row flex-wrap gap-1">
               <Action label="登录" active={mode() === 'login'} onPress={() => change('login')} />
@@ -158,7 +161,7 @@ export function AccountPage(props: { onBack: () => void }) {
                 id="sync-now"
                 primary
                 label="同步云端"
-                disabled={working() || account.expired()}
+                disabled={working() || account.expired() || account.syncing()}
                 onPress={() => void act(account.synchronize)}
               />
               <Action

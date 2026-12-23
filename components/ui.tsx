@@ -1,6 +1,16 @@
-import { Canvas, Text, View, token, windowSize } from 'nsh';
+import { Canvas, Text, View, reduceMotion, token, windowSize } from 'nsh';
 import { Button, Input, Select } from 'nsh/base';
 import { isTheme, palettes, themeOptions, type Theme } from '../lib/themes.ts';
+
+export function Spinner(props: { id: string }) {
+  return <View
+    testID={props.id}
+    accessible={false}
+    class="size-4 shrink-0 rounded-full border-2 border-primary"
+    classList={{ 'animate-spin': !reduceMotion() }}
+    style={{ borderTopColor: token('background') }}
+  />;
+}
 
 export function ThemeSelect(props: { value: Theme; onChange: (value: Theme) => void }) {
   const title = () => themeOptions.find(option => option.value === props.value)!.title;

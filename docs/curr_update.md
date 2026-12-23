@@ -2,6 +2,51 @@
 
 按事项实际发生日期记录，最新日期在前；保留各阶段的实现状态、验证结果与下一步。
 
+## 2026-12-23
+
+### 主域名直连与双端重新发布
+
+- **本地清理**　核对归档内的下载子域名配置和 SHA-256 后，删除 `dist/sync/0.2.5-build28/` 中的试验归档、配套校验文件及空目录。保留正式 Linux build 25、Android build 28 和 29、Web build 29、Windows build 24 及其他历史发布包。线上服务未变更。
+
+- **定位**　在同一台 Windows 电脑下载 build 28 的前 2 MiB，[橙云默认线路](../test-results/updates/download-261223/auto.json) 16 秒只收到 152,217 字节，约 9.5 KB/s。Cloudflare 返回 LAX、DYNAMIC。[指定源站](../test-results/updates/download-261223/origin.json) 保留 HTTPS 校验，用时 2.78 秒。代理下 IPv4、IPv6 均出现超时，[HTTP/2](../test-results/updates/download-261223/http2-cf.json) 也复现。源站本机读整包约 0.14 秒。当前网络瓶颈在代理路径，尚不能定位到某一跳。
+- **切换**　13:07（UTC+8）将主域名 A 记录改为仅 DNS，源站地址和端口不变。已删除临时下载记录及本地对应配置、撤销子域名代码。此前生成的本地 Linux build 28 试验归档未部署，不用于生产。证书、同步服务、Windows 包均未替换。DNS 缓存过渡期仍有一次连接超时，随后系统解析仅返回源站 IPv4。同一 build 28 [默认解析的前 2 MiB](../test-results/updates/download-261223/after-28-range.json) 用时 4.24 秒，[IPv4 整包](../test-results/updates/download-261223/after-28-ipv4-full.json) 用时 13.95 秒。
+- **发布**　按要求在客户端源码指纹不变的情况下为 Web 和 Android 单独指定共同的新构建号 29，保留版本 0.2.5 和 Windows build 24。核对 [Web 101 个文件](../test-results/updates/download-261223/web-29.sha256) 和 [Android 2 个文件](../test-results/updates/download-261223/android-29.sha256) 后上线。两端时间戳均为 `261223_1309`。已核对[线上版本、首页、应用与宿主脚本、健康接口、旧版本清理和 systemd 状态](../test-results/updates/download-261223/published-29.json)。
+- **下载**　普通主域名无重定向、未指定 IP，[第一次](../test-results/updates/download-261223/after-29-full.json)和[第二次](../test-results/updates/download-261223/after-29-second.json)下载完整 APK 分别用时 5.10 秒、8.00 秒，均与本地包逐字节一致。[前 2 MiB](../test-results/updates/download-261223/after-29-range.json) 返回 HTTP 206，内容一致。
+- **本地验证**　106 项 Node 单测、NSH 类型检查、账号及模拟 Android 同步无界面测试、Edge 账号与 Web 更新测试、3 项 DNS-01 钩子测试和本地 TLS 证书轮换通过。已验 APK 的版本、ARM64 架构、v2/v3 签名及证书一致性。未做手机网络、覆盖安装或 Android 原生渲染验收。
+
+### 同步动效与双端发布
+
+- **实现**　账号页跟随手动和后台同步任务显示加载圆环，完成、失败、退出账号时停止。等待重试期间显示失败提示。减少动态效果时显示静态圆环。[设计与截图](DESIGN.md#账号页同步动效)
+- **本地验证**　106 项 Node 单元测试、NSH 类型检查与构建通过。账号、模拟 Android 账号、Android 交互、编辑更新四组无界面测试通过。慢请求 35 秒仍显示，90 秒超时后隐藏，重试重新出现，成功后移除。Edge 对打包站点验证亮色桌面和暗色窄屏旋转、键盘及点击触发、同步中禁用、后台同步、减少动态效果和离线失败。
+- **发布**　Web [build 27](../dist/updates/web/27-261223_1207/release.json) 和 Android ARM64 [build 28](../dist/updates/android/28-261223_1209/release.json) 已上传原更新渠道。临时目录核对 [Web 101 个文件](../test-results/updates/sync-261223-28/web.sha256) 和 [Android 2 个文件](../test-results/updates/sync-261223-28/android.sha256) 后改名。两个版本接口均已切换，服务和目录监听正常，旧目录已自动清理。未变更 Windows 和服务程序。
+- **公开 HTTPS**　[本机](../test-results/updates/sync-261223-28/web-https.json)与[服务器](../test-results/updates/sync-261223-28/server-https.json)核对首页、应用和宿主脚本。首页仅有[服务端版本路径替换](../server/updates.go)，脚本与成品一致。服务器下载的完整 APK 与本地 SHA-256 相同。本机请求前 1,024 字节返回 206 且数据一致，普通整包及分段下载遇到超时。指定源站 IP 并保留域名与 TLS 校验后，24 秒下载完整 APK，与本地逐字节一致。
+- **待验**　无 Android 设备连接，未实测覆盖安装、原生渲染、真机弱网及系统读屏。
+
+### Android 压缩包发布
+
+- 只发布 Android ARM64 的 [build 26](../dist/updates/android/26-261223_1134/release.json)，复用已签名的 19,698,343 字节 APK，保留 NSH v0.5.1。上传临时目录后校验两个文件，再改名上线。更新接口由 build 24 切换为 `0.2.5 / 26 / 261223_1134`。服务及更新目录监听均正常，Android 旧目录已自动清理。
+- 从服务器和本机通过公开 HTTPS 地址下载，SHA-256 与[本地包](ANDROID_APK.md#2026-12-23-安装包无损压缩)一致。本机首次超时，重试后整包和分 5 段下载均与原件逐字节一致。请求前 1024 字节返回 HTTP 206，完整长度正确。未在手机上验证红点、覆盖安装、冷启动及旧作品读取。
+
+### NSH v0.10.1 升级评估
+
+- 保留 v0.5.1，在隔离副本中对照 [v0.10.1](https://github.com/longbridge/nsh/releases/tag/v0.10.1)。同一应用入口、仅 ARM64、官方预编译宿主的 APK 从 49,316,519 降到 22,741,671 字节。新版默认压缩，仍比本项目已压缩的 build 26 大 15.45%。新旧两版的库用 Zopfli 压缩后分别为 21,708,020 和 19,398,953 字节。未安装 NDK 及 Android Rust 目标，按需编译体积未测。
+- 新版类型检查、业务构建和 Windows CLI 打包通过。16 个无截图测试文件共 77 项无界面交互，旧版全部通过，新版通过 74 项。长按选词、撤销新段落和选区菜单遮挡各有 1 项失败，均已复现。
+- 新版试包使用官方 Java 宿主，不含拾墨桥接。现有 Android 构建会被版本校验拦截，还需迁移输入法补丁并处理默认压缩与二次压缩冲突。Web 发布脚本需适配新版启动脚本。未进行原生渲染、真机或在线更新验收，未替换已发布产物。
+
+### Android APK 体积优化
+
+- **本地产物**　用当前工作区（含同日同步和导入修复）生成 v0.2.5 / Android build 26，书架时间为 `261223_1134`。同源 ARM64 包从 49,316,519 降至 19,698,343 字节，双 ARM 包从 82,862,830 降至 37,429,998 字节。[安装包与构建方式](ANDROID_APK.md#2026-12-23-安装包无损压缩)
+- **包体核验**　[ARM64](../test-results/android/apk-size/arm64.txt)、[双 ARM](../test-results/android/apk-size/dual-arm.txt) 和 [x86_64 存储测试工程](../test-results/android/apk-size/x86_64.txt) 均保留完整库、DEX、资源和业务包。清单仅解压布尔值变化。已验 v2/v3、证书、ZIP 对齐与 64 位 ELF 加载段。本地更新目录与 ARM64 成品逐字节一致。另以显式传入的本机调试密钥验证双 ARM 测试工程签名路径。
+- **单元与无界面验证**　106 项 Node 单元测试、NSH 类型检查及构建通过。Android 5、账号 1、备份导入 2、更新 4、自动保存 4、章节编辑 12、格式 3、保存恢复 3，共 34 项 NSH 无界面交互通过。
+- **待验**　ADB 未发现连接设备，未做 Android 原生渲染、真机覆盖安装、冷启动和原有作品读写。此阶段仅本地验证，随后已[发布 ARM64 包](#android-压缩包发布)。
+
+### 移动端自动同步与 Web 备份导入
+
+- **单元与构建**　106 项 Node 单元测试、NSH 类型检查与构建、Web 编译检查通过。隔离 SQLite 服务完成双设备同步、回执中断、冲突和恢复测试，合成稿 143 章，首次上传 11,867,836 字节，单章变更上传 359 字节。
+- **无界面交互**　账号、Android、通用交互、删除、更新、历史和导入共 8 组 27 项通过。[同步用例](../tests/AccountAndroid.test.tsx) 在修改前复现原始取消提示，修改后首轮 35 秒仍在等待，90 秒超时保留会话，自动重试耗时 35 秒后同步成功。[导入用例](../tests/BackupImport.test.tsx) 模拟 Android 文件接口，约 10.5 MB 的合成稿分块保存后回读正文一致。覆盖错误 JSON、取消重选、读取失败、改用文本、长剪贴板、原书保留及新 ID。
+- **浏览器**　[Edge 回归](../tests/test-mobile-backup.mjs) 从桌面窗口下载 10,569,876 字节完整备份，在独立 390 × 844 触屏视口选文件、确认导入，核对 IndexedDB 原书数量、正文和 10 条历史正文。[亮色](../test-results/mobile-backup/light.png) · [暗色](../test-results/mobile-backup/dark.png)
+- **验证边界**　ADB 未发现设备，未做 Android 原生渲染、系统文件选择、真机弱网或用户原备份复测。未打包、安装或发布。待在同一手机上复测自动同步与原文件导入，64 MiB 上限仍待验。
+
 ## 2026-12-08
 
 ### 正式版本号、更新红点与自动清理

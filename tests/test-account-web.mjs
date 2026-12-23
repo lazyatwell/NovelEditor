@@ -92,7 +92,35 @@ try {
     .waitFor();
   await page.getByText('查看登录设备', { exact: true }).click();
   await page.getByText('Web · 当前设备', { exact: true }).waitFor();
-  const otherContext = await browser.newContext({ viewport: { width: 1200, height: 850 } });
+  const sync = page.getByRole('button', { name: '同步云端', exact: true });
+  const progress = page.getByText('正在同步', { exact: true });
+  const spinner = page.getByTestId('sync-spinner');
+  const checkSync = async theme => {
+    const url = '**/v1/sync/changes?*';
+    const gate = Promise.withResolvers();
+    await page.route(url, async route => { await gate.promise; await route.continue(); }, { times: 1 });
+    try {
+      await sync.hover();
+      await Promise.all([page.waitForRequest(url), theme === 'light' ? sync.press('Enter') : sync.click()]);
+      await progress.waitFor({ timeout: 3000 });
+      assert.ok(await sync.isDisabled());
+      assert.ok(await spinner.isVisible());
+      const transform = await spinner.evaluate(el => getComputedStyle(el).transform);
+      await page.waitForFunction(initial => {
+        const el = document.querySelector('[data-testid="sync-spinner"]');
+        return el && getComputedStyle(el).transform !== initial;
+      }, transform, { timeout: 3000 });
+      await page.screenshot({ path: 'test-results/account-sync/spinner-' + theme + '.png' });
+    } finally {
+      gate.resolve();
+    }
+    await page.getByText(/^已同步 ·/).last().waitFor();
+    assert.equal(await progress.count(), 0);
+    assert.equal(await spinner.count(), 0);
+    assert.ok(await sync.isEnabled());
+  };
+  await checkSync('light');
+  const otherContext = await browser.newContext({ viewport: { width: 1200, height: 850 }, reducedMotion: 'reduce' });
   const peer = await otherContext.newPage();
   await peer.goto(service.origin);
   await peer.getByText('账号', { exact: true }).click();
@@ -109,6 +137,14 @@ try {
     ]);
     await peer.getByRole('button', { name: user, exact: true }).waitFor();
     await peer.getByText('书架还没有作品', { exact: true }).waitFor();
+    await peer.getByRole('button', { name: user, exact: true }).click();
+    const reducedSpinner = peer.getByTestId('sync-spinner');
+    await reducedSpinner.waitFor();
+    assert.ok(await peer.getByText('正在同步', { exact: true }).isVisible());
+    const still = await reducedSpinner.evaluate(el => getComputedStyle(el).transform);
+    await peer.waitForTimeout(250);
+    assert.equal(await reducedSpinner.evaluate(el => getComputedStyle(el).transform), still);
+    await peer.getByText('返回书架', { exact: true }).click();
   } finally {
     continuePull();
   }
@@ -148,6 +184,10 @@ try {
   await themeButton.click();
   await page.getByRole('option', { name: '暗色模式', exact: true }).click();
   await page.screenshot({ path: 'test-results/account-sync/username-dark.png' });
+  await accountButton.click();
+  await page.getByText(/^已同步 ·/).last().waitFor();
+  await checkSync('dark');
+  await page.getByText('返回书架', { exact: true }).click();
   await themeButton.click();
   await page.getByRole('option', { name: '东方国风', exact: true }).click();
   await page.setViewportSize({ width: 1200, height: 850 });
@@ -200,6 +240,8 @@ try {
     .getByText(/^待同步 ·/)
     .last()
     .waitFor();
+  assert.equal(await spinner.count(), 0);
+  assert.ok(await sync.isEnabled());
   await context.setOffline(false);
   await page.getByText('同步云端', { exact: true }).click();
   await page

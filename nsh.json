@@ -2,7 +2,7 @@
   "name": "拾墨 · Novel Editor",
   "id": "app.noveleditor.shimo",
   "version": "0.2.5",
-  "build": 25,
+  "build": 29,
   "appearance": "light",
   "theme": {
     "cssVars": {

@@ -2,6 +2,12 @@
 
 以下命令均从项目根目录执行。
 
+## Android APK 体积优化
+
+单独构建当前 Android 更新包用 `node scripts/client-versions.mjs --target android`，随后运行 `node scripts/build-sync.mjs updates android`。生成的 ARM64 APK 已压缩，命令只写本地产物。打包需要项目 JDK 21、Android SDK Build Tools 35.0.1 和随项目环境安装的 command-line tools（latest，含 Zipflinger）。首次压缩每个 ABI 可能耗时几分钟，之后按库内容复用 `.tools/nsh-android-java-0.5.1/zopfli/`。
+
+[当前 ARM64 更新包](../dist/android/0.2.5-build29/NovelEditor.apk) · [旧版 build 26 双架构包](../dist/android/0.2.5-build26/dual-arm/NovelEditor.apk) · [同源码对照、复核与回退](ANDROID_APK.md#2026-12-23-安装包无损压缩)
+
 ## 客户端版本与手动发布
 
 书架显示 `v正式版本号 · YYMMDD_HHmm`，例如 `v0.2.5 · 261208_2042`。定版时从 `nsh.json` 读取正式版本并记录到对应平台，时间戳使用 UTC+8。产品版本升级时同步修改 `nsh.json` 和 `package.json` 的 `version`。更新检查和 Android 覆盖安装继续使用递增的内部构建号，因此同一正式版本内的修订也能被已安装的客户端发现。相同源码重复打包沿用原记录。
@@ -20,9 +26,9 @@ npm.cmd run release:sync
 安装支持更新的服务后，通过 SFTP 打开服务账号的 `~/.local/share/novel-editor-sync/updates/`。本地 `dist/updates/` 与该目录层级相同。以下为本轮版本。
 
 ```text
-web/25-261208_2042/index.html       同目录含 app/、host.js、nsh.json、release.json
+web/29-261223_1309/index.html       同目录含 app/、host.js、nsh.json、release.json
 windows/24-261208_2042/NovelEditor-Windows-x64.zip
-android/24-261208_2042/NovelEditor.apk
+android/29-261223_1309/NovelEditor.apk
 ```
 
 1. 将对应平台的整个版本目录上传为 `.incoming-<构建号>-<时间戳>`。Windows 和 Android 的目录含安装包及同级 `release.json`，Web 上传完整站点。
@@ -35,7 +41,7 @@ Web 用户可以刷新首页。Windows 和 Android 可在书架上点击版本�
 
 ```text
 /v1/updates/windows/24-261208_2042/NovelEditor-Windows-x64.zip
-/v1/updates/android/24-261208_2042/NovelEditor.apk
+/v1/updates/android/29-261223_1309/NovelEditor.apk
 ```
 
 完整部署在 HTTPS 健康检查和服务配置成功后，持部署锁清除三端过期的完整发布目录，以及 `releases/` 中已被取代的服务版本。单独上传客户端时，目录监听器使用同一把锁和版本判断规则。每个平台保留当前发布，暂存目录留给上传者。数据库和备份使用各自的保留规则。可运行 `systemctl --user status novel-editor-updates.path` 查看监听状态。[本轮发布记录](curr_update.md#正式版本号更新红点与自动清理)
@@ -52,7 +58,9 @@ Web 用户可以刷新首页。Windows 和 Android 可在书架上点击版本�
 
 ## 账号与同步服务开发环境
 
-当前三端线上版本为 **v0.2.5**。Linux 服务自带 Web build 25，Windows x64 和 Android arm64 均为 build 24。[Web 站点目录](../dist/updates/web/25-261208_2042/) · [Windows x64 便携包](../dist/windows/0.2.5-build24/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build24/NovelEditor.apk) · [Linux amd64 服务](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz.sha256)
+当前三端线上版本为 **v0.2.5**。Android arm64 和 Web 均为 build 29，Windows x64 为 build 24。Web 更新目录优先于 Linux 服务自带的 build 25。[Web 站点目录](../dist/updates/web/29-261223_1309/) · [Windows x64 便携包](../dist/windows/0.2.5-build24/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build29/NovelEditor.apk) · [Linux amd64 服务](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz.sha256)
+
+2026-12-23 起应用主域名的 A 记录使用 Cloudflare「仅 DNS」。网页、同步和下载共用原域名及 HTTPS 端口，无单独下载子域名。直连公开源站地址，流量不经过 Cloudflare 代理。证书续签仍使用 DNS-01。[排查与验证](ANDROID_APK.md#更新包下载超时排查)
 
 Windows 使用 Go、Node 24 和 NSH。先在项目根目录复制 `.env.example` 为 `.env`，设置实际域名及端口。原生构建读取这份配置，Web 连接本页的来源。模板可供公开构建，真实配置受 Git 忽略。`SYNC_ORIGIN_IP` 和 `DEPLOY_SSH_TARGET` 是可选的本地诊断、传包信息。Linux 发布包只携带模板。分发原生包前应核对其中配置的目标地址。
 
@@ -186,6 +194,10 @@ Android 0.1.3 起必须使用 「npm.cmd run package:android」（[定制打包�
 | `npm.cmd run check` | NSH 类型检查 |
 | `npm.cmd run build` | NSH 原生应用构建 |
 | `npm.cmd run test:ui` | 通用无界面 UI 测试 |
+| `node scripts/nsh.mjs test tests/AccountAndroid.test.tsx` | 模拟 Android 慢同步、加载圆环、超时退避、离线改稿与回执 |
+| `npm.cmd run test:account:web` | 设置 `PLAYWRIGHT_MODULE` 和 `NOVEL_SYNC_WEB` 指向 Playwright 入口与打包站点目录，用隔离服务验证明暗主题、同步动效、减少动态效果和离线冲突 |
+| `node scripts/nsh.mjs test tests/BackupImport.test.tsx` | 模拟 Android 文件桥和剪贴板，核对大文件导入、取消、报错和分块保存 |
+| `node tests/test-mobile-backup.mjs` | 先用 `node scripts/web-server.mjs` 启动预览，两个终端使用相同的 `PORT`（默认 4173）。沿用上文 Playwright 环境变量，桌面下载与触屏回导使用隔离上下文，产物写入 `test-results/mobile-backup/`。 |
 | `npm.cmd run test:formatting` | 格式无界面交互回归：组合装饰、输入、替换、撤销、保存和段落/标题对齐；显示位置另需浏览器或原生渲染验证 |
 | `npm.cmd run test:idea-move` | 正文移入待定区的无界面交互回归：选区菜单、格式、删除后续号、重开/导入及分区隔离 |
 | `npm.cmd run test:chapter-editing` | 末尾追加/前插、退格合段和缩进保留、相邻章移动的边界/富文本/批注/历史/重开 |

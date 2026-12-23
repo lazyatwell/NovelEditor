@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { homedir } from 'node:os';
+import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -16,6 +18,7 @@ const run = (binary, args, options = {}) => {
   const result = spawnSync(binary, args, { cwd: root, stdio: 'inherit', ...options });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`${path.basename(binary)} failed (${result.status})`);
+  return result.stdout;
 };
 const hash = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 const upstreamHash = (bytes) => crypto.createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
@@ -23,6 +26,65 @@ const exactReplace = (source, before, after) => {
   if (source.split(before).length !== 2) throw new Error('Pinned Android runtime patch no longer matches');
   return source.replace(before, after);
 };
+
+function packageApk(args, tools) {
+  const invoke = flags => run(process.execPath, [path.join(root, 'scripts/nsh.mjs'), 'package', ...flags, '--target', 'android'], {
+    env: { ...process.env, NSH_BIN: path.join(customRuntime, `bin/nsh${exe}`) },
+  });
+  const string = { type: 'string' };
+  const { values, tokens } = parseArgs({ args, strict: false, tokens: true, options: {
+    out: { ...string, short: 'o' }, format: string, keystore: string, 'key-alias': string, 'keystore-password': string,
+  } });
+  // NSH installs --run directly, before returning. Keep that development path and AAB intact.
+  if (values.run || values.help || values.h || values['no-compress'] || values.format === 'aab')
+    return invoke(args.filter(arg => arg !== '--no-compress'));
+  const output = path.resolve(root, values.out || '.nsh/out');
+  fs.mkdirSync(output, { recursive: true });
+  const work = fs.mkdtempSync(path.join(output, '.apk-'));
+  try {
+    const raw = path.join(work, 'raw');
+    const out = tokens.find(token => token.kind === 'option' && token.name === 'out');
+    if (out) args.splice(out.index, out.inlineValue ? 1 : 2);
+    invoke([...args, '--out', raw]);
+    const files = fs.readdirSync(raw).filter(file => file.endsWith('.apk'));
+    if (files.length !== 1) throw new Error('Expected exactly one NSH APK');
+    const original = path.join(raw, files[0]), destination = path.join(output, files[0]);
+    const java = path.join(jdk, `bin/java${exe}`), align = path.join(tools, `zipalign${exe}`);
+    const signer = ['-jar', path.join(tools, 'lib/apksigner.jar')];
+    const quiet = { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8' };
+    const certificate = file => {
+      const report = run(java, [...signer, 'verify', '--verbose', '--print-certs', file], quiet);
+      const digest = report.match(/Signer #1 certificate SHA-256 digest: ([a-f0-9]{64})/i);
+      if (!digest || !/Verified using v2 .*: true/.test(report) || !/Verified using v3 .*: true/.test(report))
+        throw new Error('APK requires v2 and v3 signatures');
+      return digest[1];
+    };
+    const before = certificate(original);
+    const zipflinger = path.join(sdk, 'cmdline-tools/latest/lib/zipflinger/zipflinger.jar');
+    if (!fs.existsSync(zipflinger)) throw new Error('Install Android SDK command-line tools (latest) or use --no-compress');
+    run(java, ['-cp', zipflinger, 'native/android/packaging/OptimizeApk.java', original, work, path.join(cache, 'zopfli'), align]);
+    const aligned = path.join(work, 'aligned.apk'), signed = path.join(work, 'signed.apk');
+    run(align, ['-P', '16', '4', path.join(work, 'unsigned.apk'), aligned]);
+    const tree = file => run(path.join(tools, `aapt${exe}`), ['dump', 'xmltree', file, 'AndroidManifest.xml'], quiet);
+    const extraction = 'android:extractNativeLibs(0x010104ea)=(type 0x12)';
+    const expected = exactReplace(tree(original), extraction + '0x0', extraction + '0xffffffff');
+    if (tree(aligned) !== expected) throw new Error('Unexpected Android manifest change');
+    const keystore = values.keystore || path.join(homedir(), '.android/debug.keystore');
+    const password = values.keystore ? values['keystore-password'] ?? process.env.NSH_KEYSTORE_PASSWORD : 'android';
+    if (password == null) throw new Error('Set NSH_KEYSTORE_PASSWORD for the release keystore');
+    run(java, [...signer, 'sign', '--ks', keystore, '--ks-pass', 'env:NSH_KEYSTORE_PASSWORD',
+      ...(values['key-alias'] ? ['--ks-key-alias', values['key-alias']] : []),
+      '--v4-signing-enabled', 'false', '--out', signed, aligned], { env: { ...process.env, NSH_KEYSTORE_PASSWORD: password } });
+    if (certificate(signed) !== before) throw new Error('APK signing certificate changed');
+    run(align, ['-c', '-P', '16', '4', signed]);
+    const size = fs.statSync(signed).size, previous = fs.statSync(original).size;
+    if (size >= previous) throw new Error('APK compression did not reduce size');
+    fs.renameSync(signed, destination);
+    console.log(`Verified ${destination} (${previous} -> ${size} bytes, -${((1 - size / previous) * 100).toFixed(1)}%)`);
+  } finally {
+    fs.rmSync(work, { recursive: true, force: true });
+  }
+}
 
 try {
   const installed = JSON.parse(fs.readFileSync(path.join(originalRuntime, 'components/android.json'), 'utf8'));
@@ -110,9 +172,7 @@ try {
     console.log(`Android Java/DEX verified: ${fingerprint}`);
     process.exit(0);
   }
-  run(process.execPath, [path.join(root, 'scripts/nsh.mjs'), 'package', ...process.argv.slice(2), '--target', 'android'], {
-    env: { ...process.env, NSH_BIN: path.join(customRuntime, `bin/nsh${exe}`) },
-  });
+  packageApk(process.argv.slice(2), tools);
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;

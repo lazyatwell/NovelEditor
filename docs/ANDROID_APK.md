@@ -2,6 +2,49 @@
 
 本指南对应本仓库的 **NSH v0.5.1、Node.js 24.22.3、Windows PowerShell**。目标是生成可安装的 APK；不包含 Google Play 的 AAB / 上架流程。命令均在项目根目录执行。
 
+## 2026-12-23 主域名直连
+
+已发布 [0.2.5 / build 29 ARM64 APK](../dist/updates/android/29-261223_1309/NovelEditor.apk) 和[清单](../dist/updates/android/29-261223_1309/release.json)。书架显示 `261223_1309`，与 Web 一致。安装包 19,698,343 字节，SHA-256 为 `8f6225cb08c651db24fe0af03df97a044a373e3c4cdb67f55f194234921c8779`。签名 v2/v3 通过，沿用 build 28 的本机 Debug 证书。下载走原主域名，不再经过橙云。Android 真机安装及移动网络待验。[下载测试](curr_update.md#主域名直连与双端重新发布)
+
+## 更新包下载超时排查
+
+书架的更新按钮把版本化 APK 地址交给系统浏览器，下载不受账号请求超时控制。[客户端入口](../lib/updates.ts) · [服务端文件响应](../server/updates.go)
+
+1. 从 `/v1/updates/android` 读取当前构建号和时间戳，拼出 `/v1/updates/android/<构建号>-<时间戳>/NovelEditor.apk`。对比时使用同一文件、端口和网络。
+2. 用 curl 分别测试默认解析、`-4`、`-6` 和 `--resolve 域名:端口:源站IP`。保留 HTTPS 域名与证书校验。先请求 `--range 0-2097151`，检查 206、Content-Range、首字节、总耗时和下载字节数，再完整下载并比对 SHA-256。
+3. 若响应带有 Cloudflare 的 `CF-Ray` 和 `CF-Cache-Status`，记录节点和实际缓存状态。Cloudflare [默认不缓存 8443 端口](https://developers.cloudflare.com/fundamentals/reference/network-ports/)。即使缓存命中，用户到代理节点的链路仍可能很慢。
+4. [仅 DNS](https://developers.cloudflare.com/dns/proxy-status/) 会公开源站地址，同域名的 Web、同步接口和下载均受影响。变更后等待 DNS 缓存更新，再用普通域名检查健康接口、首页、版本接口、续传和完整下载。
+
+## 2026-12-23 账号页同步动效
+
+已发布 [0.2.5 / build 28 ARM64 APK](../dist/updates/android/28-261223_1209/NovelEditor.apk) 和[更新清单](../dist/updates/android/28-261223_1209/release.json)。书架显示 `261223_1209`。安装包 19,698,343 字节，SHA-256 为 `c915275083680d2b3fe1ee1dc663a0f200797df6a70603d3188e9b1620a445e6`。已核对应用标识、版本、架构及 v2/v3 签名，沿用 build 26 的本机 Debug 证书。未连接 Android 设备，覆盖安装和原生动效待验。[验证记录](curr_update.md#同步动效与双端发布)
+
+## 2026-12-23 安装包无损压缩
+
+**0.2.5 / build 26** 的 19.70 MB ARM64 包已发布到 Android 更新渠道，双 ARM 包仅留本地。应用标识 `app.noveleditor.shimo`，最低 API 26、目标 API 35。两种成品均使用原本机 Debug 证书，已核对与 build 24 一致。未安装到手机。[发布与下载验证](curr_update.md#android-压缩包发布)
+
+| 安装包 | 同源对照（字节） | 压缩后（字节） | 缩小 |
+| --- | ---: | ---: | ---: |
+| [ARM64，沿用更新包架构](../dist/android/0.2.5-build26/NovelEditor.apk) | 49,316,519 | 19,698,343 | 60.1% |
+| [ARM64 和 32 位 ARM 通用](../dist/android/0.2.5-build26/dual-arm/NovelEditor.apk) | 82,862,830 | 37,429,998 | 54.8% |
+
+ARM64 APK 的 SHA-256 为 `59d0f6be9bc75fcd13dcddbdf2b592f6a9d0b0d49e19cddb36141a9abcfca7f1`。[本地更新清单](../dist/updates/android/26-261223_1134/release.json) · [逐项验收与待验范围](curr_update.md#android-apk-体积优化)
+
+[打包脚本](../scripts/package-android.mjs) 先在临时目录生成原始 APK。[JDK 工具](../native/android/packaging/OptimizeApk.java) 通过 Android SDK 自带的 Zipflinger 和 `zipalign -z` 重新压缩，按库的 SHA-256 缓存结果。ARM64 的 `libnsh.so` 从 48,982,792 字节压至 19,398,953 字节。原生库、DEX、业务包及资源解压后保持原样。脚本校验清单只将 `android:extractNativeLibs` 从 false 改为 true，对齐后用同一密钥签名，并核对 v2/v3、证书和对齐后才写入目标路径。
+
+Android 安装时解压适配设备的原生库，应用仍由 `System.loadLibrary` 加载。ARM64 安装后 APK 与解出的库合计约 68.68 MB，比旧方式多约 19.36 MB，未计系统编译缓存和用户数据，实际安装时间和空间待实测。压缩库无需在 ZIP 内按页对齐，已单独检查 64 位 ELF 加载段的 16 KB 对齐。
+
+按第 4 节照常打包即可。直接安装运行的 `--run` 和 AAB 沿用 NSH 原流程。使用 `--no-compress` 可生成原方式对照包。若提示缺少 Zipflinger，请检查 `ANDROID_HOME/cmdline-tools/latest/lib/zipflinger/zipflinger.jar`。首次压缩每个 ABI 可能需要数分钟。缓存异常时移走 `.tools/nsh-android-java-0.5.1/zopfli/` 中对应 ZIP 再构建。
+
+同源对照可在项目根目录执行，最后一步使用 Python 3 标准库检查两份签名包。
+
+```powershell
+node scripts/client-versions.mjs --target android
+node scripts/package-android.mjs --name NovelEditor --out test-results/android/apk-size/uncompressed --abi arm64-v8a --no-compress
+node scripts/package-android.mjs --name NovelEditor --out test-results/android/apk-size/optimized --abi arm64-v8a
+python tests/test-android-apk.py test-results/android/apk-size/uncompressed/NovelEditor.apk test-results/android/apk-size/optimized/NovelEditor.apk
+```
+
 ## 2026-12-08 正式版本号与更新红点
 
 20:51（UTC+8）发布 Android arm64 APK，书架显示 `v0.2.5 · 261208_2042`，版本号旁有红点时可点击更新。本包的 `versionName` 为 `0.2.5`、`versionCode` 为 `24`，应用标识为 `app.noveleditor.shimo`。APK 共 49,312,423 字节，SHA-256 为 `a09ad35f7ba98ef53b9d0eee900adee56c09b29e167ce6a532a26ef144900c14`。[本轮 APK](../dist/android/0.2.5-build24/NovelEditor.apk) · [发布清单](../dist/updates/android/24-261208_2042/release.json)

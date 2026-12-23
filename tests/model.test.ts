@@ -32,6 +32,14 @@ test('snapshots are independent full manuscript copies', () => {
   book.chapters[0]!.note = '改动备注';
   assert.equal(plainText(saved.chapters[0]!.doc), '初稿'); assert.equal(saved.chapters[0]!.note, '备注');
 });
+test('backup accepts surrounding whitespace and BOM, rejects damaged JSON without leaking book text', () => {
+  const value = initialWorkspace();
+  assert.deepEqual(parseBackup(' \r\n\uFEFF' + backup(value) + '\r\n'), value);
+  assert.throws(() => parseBackup('{"format":小说片段}'), /完整的 JSON/);
+  assert.throws(() => parseBackup(backup(value).slice(0, -1)), /完整的 JSON/);
+  assert.equal(wordCount(document('𠮷𐐀𝟘中文 abc 123　。🌊')), 11);
+});
+
 test('backup round trip keeps books, formatting, annotations, history and preferences', () => {
   const value = initialWorkspace(); value.books.push(createBook('第二本'));
   const c = value.books[0]!.chapters[0]!; c.doc = document('文字');

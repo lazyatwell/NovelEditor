@@ -66,7 +66,10 @@ export function isBlankDocument(doc: RichNode): boolean {
 }
 /** Chinese characters and letters/digits count individually; whitespace and punctuation do not. */
 export function wordCount(doc: RichNode): number {
-  return Array.from(plainText(doc)).filter((char) => /[\p{L}\p{N}]/u.test(char)).length;
+  // Two arrays of individual characters can exhaust the mobile heap on import.
+  const counted = plainText(doc).replace(/[^\p{L}\p{N}]+/gu, '');
+  // Astral letters and numbers each occupy two UTF-16 units.
+  return counted.replace(/[\uDC00-\uDFFF]/g, '').length;
 }
 export function bookWordCount(book: Book): number { return book.chapters.reduce((sum, c) => sum + wordCount(c.doc), 0); }
 export function chapterLabel(book: Pick<Book, 'chapters'>, chapter: Chapter): string {
@@ -204,7 +207,9 @@ function validateChapters(value: unknown): asserts value is Chapter[] {
 }
 export function validateWorkspace(value: unknown): Workspace {
   // Migrate a copy so failed imports and validation never mutate the source data.
-  if (record(value)) value = clone(value);
+  return validateOwnedWorkspace(record(value) ? clone(value) : value);
+}
+function validateOwnedWorkspace(value: unknown): Workspace {
   requireThat(record(value) && [1, 2, 3, 4].includes(Number(value.version)) && typeof value.version === 'number', '版本不受支持');
   requireThat(value.manuscriptIndentRepair === undefined || value.manuscriptIndentRepair === 1, '正文缩进修复版本');
   const legacy = value.version === 1;
@@ -273,7 +278,7 @@ export function validateWorkspace(value: unknown): Workspace {
   if (value.books.length === 0) {
     requireThat(p.bookId === '' && p.chapterId === '' && p.characterId === '' && p.ideaId === '' && p.section === 'writing' && p.anchor === 1 && p.head === 1, '空书架位置无效');
     value.version = 4;
-    return clone(value) as unknown as Workspace;
+    return value as unknown as Workspace;
   }
   requireThat(book && (book.chapters.length ? book.chapters.some((c) => c.id === p.chapterId) : p.chapterId === ''), '位置引用不存在');
   if (legacy) p.characterId = p.section === 'characters' ? book.characters[0]?.id ?? '' : '';
@@ -283,12 +288,19 @@ export function validateWorkspace(value: unknown): Workspace {
   string(p.ideaId, '待定内容位置');
   requireThat(p.ideaId === '' || book.ideas.some((item) => item.id === p.ideaId), '待定内容位置引用不存在');
   value.version = 4;
-  return clone(value) as unknown as Workspace;
+  return value as unknown as Workspace;
 }
 export function parseBackup(text: string): Workspace {
   requireThat(text.length <= 64 * 1024 * 1024, '备份超过 64 MiB 的单次导入上限');
   if (text.length > 64 * 1024 * 1024 / 3) requireThat(new TextEncoder().encode(text).byteLength <= 64 * 1024 * 1024, '备份超过 64 MiB 的单次导入上限');
-  const envelope: unknown = JSON.parse(text.replace(/^\uFEFF/, ''));
+  let envelope: unknown;
+  try {
+    envelope = JSON.parse(text.trim());
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new Error('备份不是完整的 JSON，请重新下载「完整备份 (.json)」后导入。');
+  }
   requireThat(record(envelope) && envelope.format === 'novel-editor-backup', '不是 Novel Editor 备份文件');
-  return validateWorkspace(envelope.workspace);
+  // JSON.parse already gives us a private copy for validation and ID remapping.
+  return validateOwnedWorkspace(envelope.workspace);
 }
