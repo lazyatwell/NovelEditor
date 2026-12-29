@@ -6,6 +6,8 @@ import { Writer, flushEditor, selectedQuote, markComment, editorSelectionCount, 
 import { SwipeEntry } from '../components/SwipeEntry.tsx';
 import { HistoryRecords } from '../components/HistoryRecords.tsx';
 import { AccountPage } from './Account.tsx';
+import { ManualConflictPage } from './ManualConflict.tsx';
+import type { ManualConflict } from '../lib/account-controller.ts';
 import * as store from '../store.ts';
 import { sections, chapterLabel, wordCount, bookWordCount, backup, id, now, removeAnnotation, plainText, document } from '../lib/model.ts';
 import { exportHTML, safeFilename } from '../lib/export.ts';
@@ -13,14 +15,16 @@ import { saveFile, openBackup } from '../lib/files.ts';
 
 type Modal = 'none' | 'book' | 'delete-book' | 'character' | 'rename-character' | 'idea' | 'rename-idea' | 'delete-entry' | 'history' | 'export' | 'import' | 'comment' | 'delete';
 export function WorkspacePage() {
-  const nav = createNavStack(['workspace']);
+  const nav = createNavStack<'workspace' | 'editor' | 'account' | ManualConflict>(['workspace']);
   const directoryRequest = signal(0);
   const leave = () => { flushEditor(); store.editorOpen.set(false); store.dismissEmptyChapter(); Keyboard.dismiss(); };
   const back = () => { leave(); nav.pop(); };
   const directory = () => { back(); directoryRequest.update(value => value + 1); };
-  return <NavStack state={nav} class="flex-1">{(route) =>
-    <NavPage headerVisible={false} onBackPress={leave}>
-      <If when={route === 'account'}><AccountPage onBack={back} /></If>
+  return <NavStack state={nav} class="flex-1">{(route) => typeof route === 'object'
+    ? <ManualConflictPage plan={route} onBack={back} />
+    : <NavPage headerVisible={false} onBackPress={leave}
+        popOnBack={route !== 'account' || !store.account.conflicts().length || !store.account.syncing()}>
+      <If when={route === 'account'}><AccountPage onBack={back} onManual={plan => nav.push(plan)} /></If>
       <If when={route !== 'account'}><WorkspaceContent editing={route === 'editor'} openEditor={() => { store.editorOpen.set(true); nav.push('editor'); }} openAccount={() => { flushEditor(); nav.push('account'); }} onBack={back} onDirectory={directory} directoryRequest={directoryRequest} /></If>
     </NavPage>
   }</NavStack>;

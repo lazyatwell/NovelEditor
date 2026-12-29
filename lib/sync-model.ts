@@ -21,13 +21,17 @@ export interface Flight {
   epoch: string;
   changes: LocalChange[];
   books: Record<string, number>;
+  /** Local only. Keep the conflict until this operation is acknowledged and pulled. */
+  resolves?: string;
 }
 export interface SavedConflict {
   id: string;
   when: string;
   draft: string;
   keys: string[];
-  copied?: boolean;
+  /** Reverse delta to the common ancestor, or null after a server reset.
+   * Older profiles omit this field and kept the cloud on screen. */
+  before?: Versions | null;
 }
 export interface Profile {
   format: 1;
@@ -276,6 +280,22 @@ export function reconcileFirstPull(ws: Workspace, cloud: Versions, device: strin
   return reconcile(ws, base, cloud, device, label);
 }
 
+export function acknowledgedBase(old: Versions, accepted?: Flight | null) {
+  const previous: Versions = { ...old };
+  for (const c of accepted?.changes ?? [])
+    previous[c.key] = { value: c.value, rev: old[c.key]?.rev ?? 0, at: 0 };
+  return previous;
+}
+
+export function previousValues(previous: Versions, cloud: Versions): Versions {
+  const before: Versions = {};
+  for (const key of new Set([...Object.keys(previous), ...Object.keys(cloud)])) {
+    if ((previous[key]?.value ?? null) !== (cloud[key]?.value ?? null))
+      before[key] = previous[key] ?? { value: null, rev: 0, at: 0 };
+  }
+  return before;
+}
+
 /** Rebase a whole local save together. Its recoverable draft includes both halves of cross-chapter moves. */
 export function reconcile(
   ws: Workspace,
@@ -285,9 +305,7 @@ export function reconcile(
   label: string,
   accepted?: Flight | null,
 ) {
-  const previous: Versions = { ...old };
-  for (const c of accepted?.changes ?? [])
-    previous[c.key] = { value: c.value, rev: old[c.key]?.rev ?? 0, at: 0 };
+  const previous = acknowledgedBase(old, accepted);
   const delta = pending(flatten(ws, previous, device, label), previous, device);
   const clashes = delta.filter((c) => {
     const was = previous[c.key]?.value ?? null,

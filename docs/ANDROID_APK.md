@@ -2,9 +2,15 @@
 
 本指南对应本仓库的 **NSH v0.5.1、Node.js 24.22.3、Windows PowerShell**。目标是生成可安装的 APK；不包含 Google Play 的 AAB / 上架流程。命令均在项目根目录执行。
 
+## 2026-12-29 同步冲突处理
+
+已发布 [0.2.6 / build 31 ARM64 APK](../dist/updates/android/31-261229_1704/NovelEditor.apk) 和[清单](../dist/updates/android/31-261229_1704/release.json)，包含三种同步冲突处理方式。书架显示 `v0.2.6 · 261229_1704`。在原主域名使用 HTTPS 下载 `/v1/updates/android/31-261229_1704/NovelEditor.apk`。build 30 可通过更新提示下载，仍连接 8443 的旧包需手动下载。直接覆盖安装，避免卸载时清除本地数据。
+
+安装包为 19,706,535 字节，SHA-256 为 `089793d86bbb98ea522b59e3cd0ee046a45049e31f76876e0f2c3c8cdcefac99`。包名 `app.noveleditor.shimo`，最低 API 26，目标 API 35。v2/v3 签名和 16 KiB 对齐检查通过，沿用 build 30 的本机 Debug 证书。公网完整下载及分段请求均与本地文件一致。Android 真机覆盖安装、启动和冲突处理待验。[双端发布验证](curr_update.md#冲突处理双端发布)
+
 ## 2026-12-29 HTTPS 443
 
-已发布 [0.2.5 / build 30 ARM64 APK](../dist/updates/android/30-261229_1101/NovelEditor.apk) 和[清单](../dist/updates/android/30-261229_1101/release.json)。从原域名的 HTTPS 默认端口下载 `/v1/updates/android/30-261229_1101/NovelEditor.apk`。旧包仍连接 8443，无法发现更新时，直接下载并覆盖安装，保留应用数据。不要先卸载。
+当时发布 [0.2.5 / build 30 ARM64 APK](../dist/updates/android/30-261229_1101/NovelEditor.apk) 和[清单](../dist/updates/android/30-261229_1101/release.json)，改为从原域名的 HTTPS 默认端口下载。该版本的线上目录已自动清理，当前下载地址见 [build 31](#2026-12-29-同步冲突处理)。
 
 APK 为 19,698,343 字节，SHA-256 为 `27637234c20451e0b83fdc0fb4cb84cd40f3d22b13916e4a5ca332bcfeeb3c40`。v2/v3 验签通过，沿用 build 29 的本机 Debug 证书。包内同步地址使用默认 HTTPS 端口。已验证公网完整下载和断点续传，真机覆盖安装及账号同步待验。[发布记录](curr_update.md#https-443-双端发布)
 

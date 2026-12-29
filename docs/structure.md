@@ -32,10 +32,13 @@ tests/test-account-security.mjs 独立 SQLite 中的邀请码、IP 封禁及恢�
 tests/test-deploy.sh            隔离验证部署与回滚、备份跨日命名、同分钟重试和超量批次清理
 tests/test-release-config.py    归档完整性、公开发布包隐私和原生主机许可验证
 App.tsx                         应用入口及加载/恢复错误界面
-pages/Account.tsx               登录、开户、同步进度与结果、设备列表、首次选书、续写与冲突处理
-lib/account-controller.ts       账号切换、同步任务与云端确认状态、持久化草稿与未确认操作、退避和撤销
+pages/Account.tsx               登录、开户、同步进度与结果、设备列表、首次选书、续写与冲突方案选择
+pages/ManualConflict.tsx        双色冲突对照、逐块选择与复查、取消和最终上传
+lib/account-controller.ts       账号切换、同步任务、冲突暂停、持久化草稿与未确认操作、回执与重试
 lib/account-platform.ts         同源 Web 请求、原生 HTTPS 及设备凭据接口
-lib/sync-model.ts               工作区对象键、拆分/重建、首次拉取及增量合并、冲突副本
+lib/sync-model.ts               工作区对象键、拆分/重建、首次拉取及增量合并、冲突基线与草稿结构
+lib/conflict-diff.ts            按行或富文本段落对齐两版、比较共同版本并分离重叠改动
+lib/sync-conflicts.ts           按作品和条目组织冲突块、校验选择并生成最终工作区
 lib/sync-api.ts                 增量/快照分页、分块、SHA-256 校验与幂等提交
 server/                         Go 服务、SQLite 初始化、认证、结构校验与同步事务
 server/cmd/                     Windows DPAPI 助手及设置子进程搜索路径的启动器
@@ -48,9 +51,14 @@ tests/android-files-fixture.ts   Android 私有文件桥的内存模拟，检查
 tests/BackupImport.test.tsx     Android 大文件、错误与取消、长剪贴板、追加导入和分块回读
 tests/test-mobile-backup.mjs    桌面浏览器下载完整备份及移动视口导入、存储与明暗布局验证
 tests/sync-model.test.ts        基线合并、操作组及复制作品关联 ID 的回归
+tests/sync-conflicts.test.ts    段落、格式、批注、目录、删除和旧冲突稿的合并回归
+tests/Conflict.test.tsx         模拟 Android 恢复冲突、系统返回、暂停上传和提交队列
+tests/ConflictPreview.tsx       Windows 原生对照页的隔离稿件和测试入口
+tests/ConflictLayout.test.tsx   Windows 明暗主题、窄屏对照与提交状态渲染
 tests/sync-service.mjs          独立 SQLite 测试服务和仅限回环的临时端口
 tests/test-account-sync.mjs     多账号、并发、真实大稿、历史和备份恢复集成测试
 tests/test-account-web.mjs      同步动效和减少动态效果、桌面刷新与账号隔离、双浏览器离线冲突、退出与 IndexedDB
+tests/test-conflicts-web.mjs    隔离服务下多块处理、取消、重载、重试、再次冲突与采用本地版
 tests/test-legacy-theme-web.mjs 已发行亮暗版 Web 读取和修改国风书架的兼容回归
 tests/test-mobile-session.mjs   移动账号页安全区与明暗渲染、浏览器重启、长期离线、撤销和重设密码
 tests/measure-web-startup.mjs   测量正式书架的首次显示和刷新，记录 WASM 下载字节与时间

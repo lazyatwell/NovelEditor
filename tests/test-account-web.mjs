@@ -199,19 +199,24 @@ try {
     .last()
     .waitFor();
   await otherContext.setOffline(false);
-  await peer.getByText('同步云端', { exact: true }).click();
-  await peer.getByText('待处理的本机冲突稿', { exact: true }).waitFor();
-  await peer.getByText('另存本机副本', { exact: true }).click();
-  await peer.getByText('已另存本机副本', { exact: true }).waitFor();
-  await peer.getByText('采用云端版', { exact: true }).click();
-  await peer.getByText('确认采用云端并移除冲突稿', { exact: true }).click();
-  await peer.getByText('同步云端', { exact: true }).click();
+  const button = name => peer.getByRole('button', { name, exact: true });
+  await button('手动解决冲突').waitFor({ timeout: 12000 });
+  await button('手动解决冲突').press('Enter');
+  await peer.getByText('已处理 0 / 1', { exact: true }).waitFor();
+  await peer.getByText('设备乙离线稿', { exact: true }).last().waitFor();
+  await peer.getByText('设备甲云端稿', { exact: true }).last().waitFor();
+  await button('全部保留').click();
+  await peer.getByText('已处理 1 / 1', { exact: true }).waitFor();
+  await button('取消').click();
+  await button('采用云端版').click();
+  await button('确认采用云端版').click();
   await peer
     .getByText(/^已同步 ·/)
     .last()
     .waitFor();
   await peer.getByText('返回书架', { exact: true }).click();
-  await peer.getByText('设备乙离线稿（本机冲突稿）', { exact: true }).first().waitFor();
+  await peer.getByText('设备甲云端稿', { exact: true }).first().waitFor();
+  assert.equal(await peer.getByPlaceholder('作品名称').inputValue(), '设备甲云端稿');
   await peer.getByText('东方国风', { exact: true }).waitFor();
   const first = await context.newPage();
   await first.goto(service.origin);
@@ -282,7 +287,7 @@ try {
         homeBeforeFirstPull: true,
         device: true,
         offlineRetry: true,
-        offlineConflictCopy: true,
+        cancelledMergeAndAdoptedCloud: true,
         logout: true,
         accountButtonShowsUsername: true,
         authenticatedReset: true,

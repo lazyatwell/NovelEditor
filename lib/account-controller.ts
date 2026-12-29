@@ -16,7 +16,10 @@ import {
 } from './account-platform.ts';
 import type { Session } from './account-platform.ts';
 import { ApiError, pullVersions, randomId, sendOperation } from './sync-api.ts';
+import { conflictPlan, preferLocal } from './sync-conflicts.ts';
+import type { BlockChoice, ConflictBlock } from './sync-conflicts.ts';
 import {
+  acknowledgedBase,
   canonical,
   copyBook,
   emptyShelf,
@@ -25,12 +28,25 @@ import {
   hydrate,
   objectKey,
   pending,
+  previousValues,
   reconcile,
   reconcileFirstPull,
   resumeBookmark,
   safePosition,
 } from './sync-model.ts';
 import type { Bookmark, Profile, SavedConflict } from './sync-model.ts';
+
+export interface ManualConflict {
+  blocks: ConflictBlock[];
+  submit(choices: (BlockChoice | undefined)[]): Promise<void>;
+}
+interface Resolution {
+  conflict: SavedConflict;
+  source: Workspace;
+  choice: 'cloud' | 'local' | Workspace;
+}
+const conflictMessage = '有同步冲突，请选择处理方式';
+const needsChoice = (a: Active) => a.state.conflicts.length > 0 && !a.state.flight;
 
 interface Hooks {
   view(): Workspace;
@@ -104,6 +120,7 @@ export function createAccountController(hooks: Hooks) {
     busy = signal(false),
     expired = signal(false);
   const conflicts = signal<SavedConflict[]>([]),
+    confirming = signal(false),
     bookmarks = signal<Bookmark[]>([]),
     devices = signal<Device[]>([]);
   const guestBooks = signal<Book[]>([]),
@@ -114,6 +131,7 @@ export function createAccountController(hooks: Hooks) {
     retry = 2000;
   function publish(a: Active) {
     conflicts.set(a.state.conflicts);
+    confirming.set(!!a.state.flight?.resolves);
     bookmarks.set(
       Object.entries(a.state.base)
         .filter(([key, v]) => {
@@ -126,7 +144,7 @@ export function createAccountController(hooks: Hooks) {
   }
   function schedule(delay: number) {
     if (timer) clearTimeout(timer);
-    if (active && !active.expired && !switching)
+    if (active && !active.expired && !switching && !needsChoice(active))
       timer = setTimeout(() => {
         void synchronize();
       }, delay);
@@ -151,7 +169,7 @@ export function createAccountController(hooks: Hooks) {
     guestArchives.set(0);
     publish(a);
     hooks.display(workspace, true);
-    status.set('正在核对云端书架');
+    status.set(needsChoice(a) ? conflictMessage : '正在核对云端书架');
     retry = 2000;
   }
   async function restore() {
@@ -179,7 +197,7 @@ export function createAccountController(hooks: Hooks) {
       await persist(a, { ...a.state, workspace: latest });
     });
     if (a === active) {
-      status.set(a.expired ? '已保存到本机 · 请重新登录' : '已保存到本机 · 待同步');
+      status.set(a.expired ? '已保存到本机 · 请重新登录' : needsChoice(a) ? conflictMessage : '已保存到本机 · 待同步');
       schedule(1800);
     }
   }
@@ -251,6 +269,7 @@ export function createAccountController(hooks: Hooks) {
       username.set('');
       expired.set(false);
       conflicts.set([]);
+      confirming.set(false);
       bookmarks.set([]);
       devices.set([]);
       guestBooks.set([]);
@@ -269,7 +288,21 @@ export function createAccountController(hooks: Hooks) {
   function check(a: Active) {
     if (active !== a || switching) throw new Error('账号状态已变化');
   }
+  async function download(a: Active, prev: Profile, reset = false) {
+    const api = transport(a.session.token);
+    try {
+      const cloud = await pullVersions(
+        api, reset ? {} : prev.base, reset ? '' : prev.epoch, reset ? 0 : prev.cursor,
+        contentHash, !prev.fullThemeSync && !!prev.epoch,
+      );
+      return { cloud, reset };
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 410) throw e;
+      return { cloud: await pullVersions(api, {}, '', 0, contentHash), reset: true };
+    }
+  }
   async function round(a: Active) {
+    if (needsChoice(a)) return false;
     const api = transport(a.session.token),
       device = a.session.device,
       label = deviceLabel();
@@ -299,60 +332,51 @@ export function createAccountController(hooks: Hooks) {
         reset = e.status === 410;
       }
     check(a);
-    let cloud;
     // A two-theme client may have cached the light projection of an Oriental preference.
     const refreshTheme = !prev.fullThemeSync && !!prev.epoch;
-    try {
-      cloud = await pullVersions(
-        api,
-        reset ? {} : prev.base,
-        reset ? '' : prev.epoch,
-        reset ? 0 : prev.cursor,
-        contentHash,
-        refreshTheme,
-      );
-    } catch (e) {
-      if (!(e instanceof ApiError) || e.status !== 410) throw e;
-      reset = true;
-      cloud = await pullVersions(api, {}, '', 0, contentHash);
-    }
+    const incoming = await download(a, prev, reset);
+    const cloud = incoming.cloud;
+    reset = incoming.reset;
     check(a);
     if (!flight && !reset && !refreshTheme && cloud.cursor === prev.cursor && cloud.epoch === prev.epoch) {
       return false;
     }
-    const incoming = cloud;
     await serial(a, async () => {
       for (;;) {
         check(a);
         const original = hooks.view(),
           local = serializeWorkspace(original);
-        const merged = prev.epoch
-          ? reconcile(original, prev.base, incoming.base, device, label, accepted ? flight : null)
-          : reconcileFirstPull(original, incoming.base, device, label);
-        if (reset) {
-          merged.workspace = hydrate(incoming.base, device, original.position);
-          merged.clashes = ['同步基线已重建'];
-        }
-        const nextDraft = serializeWorkspace(merged.workspace);
+        const merged = reset
+          ? { workspace: hydrate(cloud.base, device), clashes: ['同步基线已重建'] }
+          : prev.epoch
+            ? reconcile(original, prev.base, cloud.base, device, label, accepted ? flight : null)
+            : reconcileFirstPull(original, cloud.base, device, label);
+        if (flight?.resolves && !accepted && !merged.clashes.length)
+          merged.clashes = flight.changes.map(c => c.key);
+        const blocked = merged.clashes.length > 0;
+        const nextDraft = blocked ? local : serializeWorkspace(merged.workspace);
         if (
-          hooks.editing() &&
+          !blocked && hooks.editing() &&
           canonical(flattenPosition(original)) !== canonical(flattenPosition(merged.workspace))
         )
           throw new Error('云端有更新，离开编辑页后核对');
-        const list = merged.clashes.length
-          ? [
-              ...a.state.conflicts,
-              { id: randomId(), when: new Date().toISOString(), draft: local, keys: merged.clashes },
-            ]
-          : a.state.conflicts;
+        const list = a.state.conflicts.filter(c => c.id !== flight?.resolves);
+        if (blocked) {
+          // Keep the live manuscript editable. Only the baseline advances. No further
+          // automatic push may use that baseline until the author has chosen a version.
+          list.push({
+            id: randomId(), when: new Date().toISOString(), draft: local, keys: merged.clashes,
+            before: reset ? null : previousValues(acknowledgedBase(prev.base, accepted ? flight : null), cloud.base),
+          });
+        }
         const next = {
           ...a.state,
-          ...incoming,
+          ...cloud,
           fullThemeSync: true,
           flight: null,
           conflicts: list,
           workspace: nextDraft,
-          lastSync: new Date().toISOString(),
+          lastSync: list.length ? a.state.lastSync : new Date().toISOString(),
         };
         await a.disk.write(JSON.stringify(next));
         if (active !== a) break;
@@ -365,17 +389,23 @@ export function createAccountController(hooks: Hooks) {
     });
     return true;
   }
-  async function synchronize() {
+  async function synchronize(resolution?: Resolution) {
     const a = active;
     if (!a || a.expired || switching) return;
     if (a.sync) return a.sync;
+    if (!resolution && needsChoice(a)) {
+      synced.set(false);
+      status.set(conflictMessage);
+      return;
+    }
     if (timer) clearTimeout(timer);
     a.sync = (async () => {
       syncing.set(true);
       try {
+        if (resolution) await stageResolution(a, resolution);
         for (let i = 0; i < 3; i++) if (!(await round(a))) break;
         check(a);
-        const pendingNow = pending(
+        const pendingNow = !needsChoice(a) && pending(
           flatten(hooks.view(), a.state.base, a.session.device, deviceLabel()),
           a.state.base,
           a.session.device,
@@ -383,7 +413,7 @@ export function createAccountController(hooks: Hooks) {
         synced.set(!pendingNow && !a.state.conflicts.length && !a.state.flight);
         status.set(
           a.state.conflicts.length
-            ? '有冲突稿待处理'
+            ? conflictMessage
             : pendingNow
               ? '已保存到本机 · 待同步'
               : '已同步 · ' + new Date().toLocaleTimeString(),
@@ -444,7 +474,7 @@ export function createAccountController(hooks: Hooks) {
         break;
       }
     });
-    status.set('已保存到本机 · 待同步');
+    status.set(needsChoice(a) ? conflictMessage : '已保存到本机 · 待同步');
     schedule(200);
   }
   async function adopt(selected: string[], archives: boolean) {
@@ -479,44 +509,87 @@ export function createAccountController(hooks: Hooks) {
     });
     await loadGuest();
   }
-  async function resolveConflict(cid: string, action: 'cloud' | 'copy') {
+  function resolutionSource(cid: string) {
     const a = active;
-    if (!a) return;
-    await editProfile(a, (ws, p) => {
-      const conflict = p.conflicts.find((c) => c.id === cid);
-      if (!conflict) throw new Error('冲突稿已处理');
-      const local = unpack(conflict.draft);
-      if (action === 'copy') {
-        if (conflict.copied) return;
-        const keys = conflict.keys
-          .map((k) => {
-            try {
-              return JSON.parse(k) as string[];
-            } catch {
-              return [];
-            }
-          })
-          .filter((k) => k[0] !== 'position');
-        const only = keys.length === 1 ? keys[0] : undefined;
-        const dest = only?.[0] === 'chapter' ? ws.books.find((b) => b.id === only[1]) : undefined;
-        const ch = dest
-          ? local.books.find((b) => b.id === dest.id)?.chapters.find((c) => c.id === only?.[2])
-          : undefined;
-        if (dest && ch)
-          dest.chapters.push({ ...clone(ch), id: id(), title: (ch.title || '章节') + '（本机冲突稿）' });
-        else
-          for (const b of local.books) {
-            const existing = ws.books.find((x) => x.id === b.id);
-            if (existing && bookEqual(existing, b)) continue;
-            const copy = copyBook(b);
-            copy.title += '（本机冲突稿）';
-            ws.books.push(copy);
-          }
-        // The original also holds deleted-book history and settings. Keep it exportable until explicitly dismissed.
-        conflict.copied = true;
-        return;
+    if (!a || a.expired || switching) throw new Error('请先登录当前账号。');
+    if (a.sync || a.state.flight) throw new Error('请等待上次同步完成。');
+    const conflict = a.state.conflicts.find(c => c.id === cid);
+    if (!conflict) throw new Error('冲突稿已处理。');
+    return { a, conflict, source: hooks.view() };
+  }
+  function versions(a: Active, c: SavedConflict, source: Workspace) {
+    return {
+      local: c.before === undefined ? unpack(c.draft) : source,
+      base: c.before ? hydrate({ ...a.state.base, ...c.before }, a.session.device) : undefined,
+    };
+  }
+  function manualConflict(cid: string): ManualConflict {
+    const { a, conflict, source } = resolutionSource(cid);
+    const { base, local } = versions(a, conflict, source);
+    const plan = conflictPlan(base, local, hydrate(a.state.base, a.session.device));
+    return {
+      blocks: plan.blocks,
+      async submit(choices) {
+        const current = resolutionSource(cid);
+        if (a !== current.a || source !== current.source || conflict !== current.conflict)
+          throw new Error('稿件已变化，请取消后重新核对。');
+        await synchronize({ conflict, source, choice: plan.finish(choices) });
+      },
+    };
+  }
+  function resolveConflict(cid: string, choice: 'cloud' | 'local') {
+    const { conflict, source } = resolutionSource(cid);
+    return synchronize({ conflict, source, choice });
+  }
+  async function stageResolution(a: Active, { conflict, source, choice }: Resolution) {
+    if (!(await hooks.flush())) throw new Error('请先保存本机稿。');
+    check(a);
+    const device = a.session.device;
+    // A manual decision is tied to exactly the displayed revisions. The server
+    // rejects stale writes atomically. Whole-version choices read the latest first.
+    const fresh = typeof choice === 'string' ? await download(a, a.state) : undefined;
+    const { base, cursor, epoch } = fresh?.cloud ?? a.state;
+    await serial(a, async () => {
+      check(a);
+      if (source !== hooks.view() || !a.state.conflicts.includes(conflict) || a.state.flight)
+        throw new Error('稿件已变化，请重新核对。');
+      let result: Workspace;
+      if (choice === 'cloud') result = hydrate(base, device);
+      else if (choice === 'local') {
+        const original = versions(a, conflict, source);
+        result = preferLocal(fresh?.reset ? undefined : original.base, original.local, hydrate(base, device));
+      } else result = choice;
+      const next: Profile = {
+        ...a.state, base, cursor, epoch, fullThemeSync: true, workspace: serializeWorkspace(result),
+      };
+      if (choice === 'cloud') {
+        next.conflicts = next.conflicts.filter(c => c.id !== conflict.id);
+        if (!next.conflicts.length) next.lastSync = new Date().toISOString();
+      } else {
+        const values = flatten(result, base, device, deviceLabel());
+        const changes = pending(values, base, device);
+        // Even a block resolved to its cloud value must participate in revision
+        // checks. Otherwise a concurrent edit to that object could go unnoticed.
+        const included = new Set(changes.map(change => change.key));
+        for (const key of conflict.keys) {
+          if (included.has(key) || values[key] === undefined || key === objectKey('position', device) ||
+            (conflict.before && !conflict.before[key])) continue;
+          changes.push({ key, base: base[key]?.rev ?? 0, value: values[key] });
+          included.add(key);
+        }
+        if (!changes.length) {
+          // A rebuilt baseline can have no conflicting live entries left.
+          const key = objectKey('shelf');
+          changes.push({ key, base: base[key]?.rev ?? 0, value: values[key] });
+        }
+        next.flight = {
+          opId: randomId(), epoch, changes, books: guards(changes, base), resolves: conflict.id,
+        };
       }
-      p.conflicts = p.conflicts.filter((c) => c.id !== cid);
+      await persist(a, next);
+      check(a);
+      hooks.display(result, false);
+      publish(a);
     });
   }
   async function listDevices() {
@@ -545,6 +618,7 @@ export function createAccountController(hooks: Hooks) {
     busy,
     expired,
     conflicts,
+    confirming,
     bookmarks,
     devices,
     guestBooks,
@@ -554,10 +628,11 @@ export function createAccountController(hooks: Hooks) {
     authenticate,
     resetPassword,
     logout,
-    synchronize,
+    synchronize: () => synchronize(),
     loadGuest,
     adopt,
     resolveConflict,
+    manualConflict,
     listDevices,
     revoke,
     wake: () => {

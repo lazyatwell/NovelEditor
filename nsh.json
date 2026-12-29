@@ -1,8 +1,8 @@
 {
   "name": "拾墨 · Novel Editor",
   "id": "app.noveleditor.shimo",
-  "version": "0.2.5",
-  "build": 30,
+  "version": "0.2.6",
+  "build": 31,
   "appearance": "light",
   "theme": {
     "cssVars": {
@@ -12,9 +12,15 @@
       },
       "light": {
         "background": "#F7F4EC", "foreground": "#292E28", "primary": "#2E6F4A", "muted-foreground": "#5F6258",
-        "status-complete": "#207345", "status-pending": "#b63c38"
+        "status-complete": "#207345", "status-pending": "#b63c38",
+        "conflict-local": "#E2F3E9", "conflict-local-foreground": "#16593B",
+        "conflict-cloud": "#E4EEFC", "conflict-cloud-foreground": "#194D87"
       },
-      "dark": { "status-complete": "#70cd92", "status-pending": "#ff8983" }
+      "dark": {
+        "status-complete": "#70cd92", "status-pending": "#ff8983",
+        "conflict-local": "#163A30", "conflict-local-foreground": "#A2E8C4",
+        "conflict-cloud": "#1B344F", "conflict-cloud-foreground": "#ACD5FF"
+      }
     }
   },
   "web": {

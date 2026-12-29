@@ -4,6 +4,22 @@
 
 ## 2026-12-29
 
+### 冲突处理双端发布
+
+- 17:04（UTC+8）将 Android ARM64 与 Web 从 v0.2.5 / build 30 升至 **v0.2.6 / build 31**，包含三种同步冲突处理方式。17:07 在 `nl` 发布 [APK](ANDROID_APK.md#2026-12-29-同步冲突处理) 与 [Web 站点](../dist/updates/web/31-261229_1704/)。Windows 仍为 v0.2.5 / build 24，未修改服务程序、配置或数据库。
+- NSH 检查、114 项 Node 单元测试和 `ClientUpdates`、`Conflict` 无界面交互测试通过。用本次 Web 发布目录对接本机隔离服务，Edge 跑通账号与双设备冲突用例，包括逐块处理、取消、失败重试和云端结果核对。APK 的版本、内置 HTTPS 地址、v2/v3 签名、证书一致性和对齐检查通过。
+- Android 2 个文件与 Web 101 个文件在暂存与发布后均匹配本地 [SHA-256 清单](../test-results/updates/conflicts-261229/files.sha256)。[切换记录](../test-results/updates/conflicts-261229/published.log)与[服务检查](../test-results/updates/conflicts-261229/services.log)显示同步服务和更新监听器运行正常，旧版已自动清理。
+- 公网首次下载超时，重试后 [APK 全量及前 2 MiB 分段下载](../test-results/updates/conflicts-261229/download.json)均与本地字节一致，分段响应为 206。健康检查及三端更新接口正常。Edge 窄屏从写作页打开[书架](../test-results/updates/conflicts-261229/shelf.png)，显示 `v0.2.6 · 261229_1704`，[登录页](../test-results/updates/conflicts-261229/login.png)可打开。首页不缓存，两个[主要脚本](../test-results/updates/conflicts-261229/web.json)与发布包一致。
+- 未用生产账号登录或写入书稿。Android 真机覆盖安装、启动、返回手势和弱网下同步仍待验收。
+
+### 同步冲突逐块处理
+
+- 完成 [F21](function.md#账号与同步) 的三种冲突处理方式。发现冲突时继续显示本机书稿，暂停自动提交。手动方案按段落、行或条目处理，取消后返回同步页，未处理完不能提交。云端未确认时仍显示待同步。
+- NSH 类型检查、原生构建、Web 编译检查和隔离 Web 打包通过。Node 单元测试 114 项通过，含 8 项冲突合并回归。本地 Go 与 SQLite 服务双设备集成测试通过，覆盖大稿、幂等重试和版本冲突。
+- NSH 无界面运行 `App`、`Account`、`AccountAndroid`、`Conflict` 测试通过。模拟 Android 验证处理到一半等待 65 秒无同步请求、系统返回后清空选择、全部处理后才写入上传队列。
+- Edge 对接本机隔离服务运行 `test-account-web.mjs` 和 `test-conflicts-web.mjs`，验证采用云端版与本地版、逐块混选、取消、刷新、改选、未完成禁用、上传中断重试、并发改稿再次核对及云端最终内容。手动全部选用云端时也确认了对应条目的提交版本递增。Windows 原生窗口用隔离正文检查明暗对照、进度及提交状态。[截图与检查范围](DESIGN.md#同步冲突的选择与逐块处理)
+- 开发验证阶段未打包，随后已完成[双端发布](#冲突处理双端发布)。下一步在 Android 真机核对返回手势、长稿滚动及弱网重试，系统读屏待验。
+
 ### HTTPS 443 双端发布
 
 - 本地配置与模板改为 443，Web 使用页面来源。仅配置变化不触发源码指纹更新，沿用上次定版方式，将 Android ARM64 和 Web 从 build 29 同步提升到 `30-261229_1101`，正式版本仍为 0.2.5。Windows build 24 仍含旧端口。未替换服务程序或修改服务器配置。

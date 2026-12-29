@@ -46,11 +46,13 @@ export function Action(props: {
   disabled?: boolean;
   compact?: boolean;
   truncate?: boolean;
+  touchTarget?: boolean;
 }) {
   return (
     <Button
       testID={props.id}
       accessibilityLabel={props.label}
+      selected={props.active}
       disabled={props.disabled}
       onPress={props.onPress}
       class={
@@ -60,7 +62,9 @@ export function Action(props: {
             ? 'rounded-lg bg-secondary px-3 py-2 active:opacity-70 focus-visible:ring-2 focus-visible:ring-ring'
             : 'rounded-lg px-3 py-2 hover:bg-muted active:opacity-60 focus-visible:ring-2 focus-visible:ring-ring'
       }
-      style={{ opacity: props.disabled ? 0.35 : 1, ...(props.truncate ? { minWidth: 0, flexShrink: 1 } : {}) }}
+      style={{ opacity: props.disabled ? 0.35 : 1,
+        ...(props.touchTarget ? { minHeight: 48, justifyContent: 'center' as const, alignItems: 'center' as const } : {}),
+        ...(props.truncate ? { minWidth: 0, flexShrink: 1 } : {}) }}
     >
       <Text
         style={props.truncate ? { maxWidth: '100%', numberOfLines: 1 } : {}}
