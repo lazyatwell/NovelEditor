@@ -20,7 +20,7 @@
 
 ## 部署与服务管理
 
-在 Windows 运行 `node scripts/build-sync.mjs release`。将 Linux amd64 发布包传到目标服务器并解压，在解压目录运行以下命令。将 `.env` 中的示例域名换成自己的域名，默认端口为 8443。
+在 Windows 运行 `node scripts/build-sync.mjs release`。将 Linux amd64 发布包传到目标服务器并解压，在解压目录运行以下命令。将 `.env` 中的示例域名换成自己的域名。新模板默认使用 HTTPS 443，部署账号需能监听该端口。
 
 ```sh
 umask 077

@@ -2,6 +2,12 @@
 
 本指南对应本仓库的 **NSH v0.5.1、Node.js 24.22.3、Windows PowerShell**。目标是生成可安装的 APK；不包含 Google Play 的 AAB / 上架流程。命令均在项目根目录执行。
 
+## 2026-12-29 HTTPS 443
+
+已发布 [0.2.5 / build 30 ARM64 APK](../dist/updates/android/30-261229_1101/NovelEditor.apk) 和[清单](../dist/updates/android/30-261229_1101/release.json)。从原域名的 HTTPS 默认端口下载 `/v1/updates/android/30-261229_1101/NovelEditor.apk`。旧包仍连接 8443，无法发现更新时，直接下载并覆盖安装，保留应用数据。不要先卸载。
+
+APK 为 19,698,343 字节，SHA-256 为 `27637234c20451e0b83fdc0fb4cb84cd40f3d22b13916e4a5ca332bcfeeb3c40`。v2/v3 验签通过，沿用 build 29 的本机 Debug 证书。包内同步地址使用默认 HTTPS 端口。已验证公网完整下载和断点续传，真机覆盖安装及账号同步待验。[发布记录](curr_update.md#https-443-双端发布)
+
 ## 2026-12-23 主域名直连
 
 已发布 [0.2.5 / build 29 ARM64 APK](../dist/updates/android/29-261223_1309/NovelEditor.apk) 和[清单](../dist/updates/android/29-261223_1309/release.json)。书架显示 `261223_1309`，与 Web 一致。安装包 19,698,343 字节，SHA-256 为 `8f6225cb08c651db24fe0af03df97a044a373e3c4cdb67f55f194234921c8779`。签名 v2/v3 通过，沿用 build 28 的本机 Debug 证书。下载走原主域名，不再经过橙云。Android 真机安装及移动网络待验。[下载测试](curr_update.md#主域名直连与双端重新发布)

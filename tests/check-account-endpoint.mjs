@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { syncConfig } from '../scripts/sync-config.mjs';
 const { hostname: host, origin, port, originIP } = syncConfig();
 const socket = connect({ host: originIP || host, port, servername: host, rejectUnauthorized: true });
-socket.setTimeout(12000, () => socket.destroy(new Error('8443 TLS timeout')));
+socket.setTimeout(12000, () => socket.destroy(new Error(`${port} TLS timeout`)));
 let peer, protocol;
 try {
   await once(socket, 'secureConnect');

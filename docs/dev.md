@@ -6,7 +6,7 @@
 
 单独构建当前 Android 更新包用 `node scripts/client-versions.mjs --target android`，随后运行 `node scripts/build-sync.mjs updates android`。生成的 ARM64 APK 已压缩，命令只写本地产物。打包需要项目 JDK 21、Android SDK Build Tools 35.0.1 和随项目环境安装的 command-line tools（latest，含 Zipflinger）。首次压缩每个 ABI 可能耗时几分钟，之后按库内容复用 `.tools/nsh-android-java-0.5.1/zopfli/`。
 
-[当前 ARM64 更新包](../dist/android/0.2.5-build29/NovelEditor.apk) · [旧版 build 26 双架构包](../dist/android/0.2.5-build26/dual-arm/NovelEditor.apk) · [同源码对照、复核与回退](ANDROID_APK.md#2026-12-23-安装包无损压缩)
+[当前 ARM64 更新包](../dist/android/0.2.5-build30/NovelEditor.apk) · [旧版 build 26 双架构包](../dist/android/0.2.5-build26/dual-arm/NovelEditor.apk) · [同源码对照、复核与回退](ANDROID_APK.md#2026-12-23-安装包无损压缩)
 
 ## 客户端版本与手动发布
 
@@ -26,9 +26,9 @@ npm.cmd run release:sync
 安装支持更新的服务后，通过 SFTP 打开服务账号的 `~/.local/share/novel-editor-sync/updates/`。本地 `dist/updates/` 与该目录层级相同。以下为本轮版本。
 
 ```text
-web/29-261223_1309/index.html       同目录含 app/、host.js、nsh.json、release.json
+web/30-261229_1101/index.html       同目录含 app/、host.js、nsh.json、release.json
 windows/24-261208_2042/NovelEditor-Windows-x64.zip
-android/29-261223_1309/NovelEditor.apk
+android/30-261229_1101/NovelEditor.apk
 ```
 
 1. 将对应平台的整个版本目录上传为 `.incoming-<构建号>-<时间戳>`。Windows 和 Android 的目录含安装包及同级 `release.json`，Web 上传完整站点。
@@ -37,11 +37,11 @@ android/29-261223_1309/NovelEditor.apk
 
 只发一端时，以 `node scripts/client-versions.mjs --target android` 定版，再用 `node scripts/build-sync.mjs updates android` 生成该端的完整上传目录，两处参数也支持 `web`、`windows`。同时升级服务且要复用现有网页时，运行 `node scripts/build-sync.mjs release --reuse-web-archive <当前服务对应的旧归档>`。旧归档旁需有同名 `.sha256`。[Android 单端发布记录](curr_update.md#三套主题与-android-单端发布)
 
-Web 用户可以刷新首页。Windows 和 Android 可在书架上点击版本号旁的红点获取对应安装包，旧客户端仍可使用原有的文字按钮。本轮原生包的服务路径如下。
+2026-12-29 起使用 HTTPS 443，打开首页时去掉旧地址的 `:8443`。端口变化会隔离 Web 的 IndexedDB，旧站的本地稿件不能自动带到新站。保留原浏览器数据，已同步的作品可在新站登录后拉取。旧版 Android 需手动下载下方 APK 覆盖安装。Windows build 24 未重打包，仍指向旧端口。只有能连接更新服务的原生客户端才会显示更新红点。
 
 ```text
 /v1/updates/windows/24-261208_2042/NovelEditor-Windows-x64.zip
-/v1/updates/android/29-261223_1309/NovelEditor.apk
+/v1/updates/android/30-261229_1101/NovelEditor.apk
 ```
 
 完整部署在 HTTPS 健康检查和服务配置成功后，持部署锁清除三端过期的完整发布目录，以及 `releases/` 中已被取代的服务版本。单独上传客户端时，目录监听器使用同一把锁和版本判断规则。每个平台保留当前发布，暂存目录留给上传者。数据库和备份使用各自的保留规则。可运行 `systemctl --user status novel-editor-updates.path` 查看监听状态。[本轮发布记录](curr_update.md#正式版本号更新红点与自动清理)
@@ -58,7 +58,9 @@ Web 用户可以刷新首页。Windows 和 Android 可在书架上点击版本�
 
 ## 账号与同步服务开发环境
 
-当前三端线上版本为 **v0.2.5**。Android arm64 和 Web 均为 build 29，Windows x64 为 build 24。Web 更新目录优先于 Linux 服务自带的 build 25。[Web 站点目录](../dist/updates/web/29-261223_1309/) · [Windows x64 便携包](../dist/windows/0.2.5-build24/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build29/NovelEditor.apk) · [Linux amd64 服务](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz.sha256)
+当前三端线上版本为 **v0.2.5**。Android arm64 和 Web 均为 build 30，Windows x64 为 build 24。Web 更新目录优先于 Linux 服务自带的 build 25。[Web 站点目录](../dist/updates/web/30-261229_1101/) · [Windows x64 便携包](../dist/windows/0.2.5-build24/NovelEditor-Windows-x64.zip) · [Android arm64 APK](../dist/android/0.2.5-build30/NovelEditor.apk) · [Linux amd64 服务](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz) · [Linux SHA-256](../dist/sync/0.2.5-build25/novel-editor-sync-linux-amd64.tar.gz.sha256)
+
+本地 `.env` 和当前模板使用 `SYNC_PORT=443`。旧 Linux 归档中的模板沿用打包当时的端口，部署时核对私有配置。原生包内的 HTTPS 地址省略默认端口，Web 使用页面来源。仅修改 `.env` 不改变源码指纹。此次在 [版本记录](../lib/client-versions.ts) 中给 Android 和 Web 同步递增构建号、更新时间戳，并同步 [NSH 清单](../nsh.json) 的 build，再分别运行 `node scripts/build-sync.mjs updates android` 和 `node scripts/build-sync.mjs updates web`。
 
 2026-12-23 起应用主域名的 A 记录使用 Cloudflare「仅 DNS」。网页、同步和下载共用原域名及 HTTPS 端口，无单独下载子域名。直连公开源站地址，流量不经过 Cloudflare 代理。证书续签仍使用 DNS-01。[排查与验证](ANDROID_APK.md#更新包下载超时排查)
 

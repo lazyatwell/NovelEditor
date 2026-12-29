@@ -2,8 +2,8 @@
 export const clientVersions = {
   "web": {
     "version": "0.2.5",
-    "build": 29,
-    "stamp": "261223_1309",
+    "build": 30,
+    "stamp": "261229_1101",
     "source": "af6731036ec3ab7010249aed4b5b1d2336918118d6e4d906ff0a233f7e7207b1/46d793c1b2c6f60a767f238ba495420e6b4f42cb4ec7e776939fc1aeee609673"
   },
   "windows": {
@@ -14,8 +14,8 @@ export const clientVersions = {
   },
   "android": {
     "version": "0.2.5",
-    "build": 29,
-    "stamp": "261223_1309",
+    "build": 30,
+    "stamp": "261229_1101",
     "source": "af6731036ec3ab7010249aed4b5b1d2336918118d6e4d906ff0a233f7e7207b1/60eada95dbea5f09859e73423a72bb003f89f8b52493a4fa9434cd5d8b969f7c"
   }
 };
